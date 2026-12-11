@@ -24,7 +24,7 @@ Behavior:
 - Header present -> listed groups are ADDED to the defaults, e.g.
   ``X-MCP-Tools: wiki,personnel,sheets,memory`` exposes all 42 tools.
   Unknown group names are ignored with a warning (defaults still apply).
-- No HTTP request context (stdio transport) -> default groups.
+- No HTTP request context (in-process tool call) -> default groups.
 """
 
 from __future__ import annotations
@@ -101,9 +101,7 @@ TOOL_GROUPS: dict[str, list[str]] = {
     ],
 }
 
-DEFAULT_GROUPS: frozenset[str] = frozenset(
-    {"issues", "projects", "time", "search"}
-)
+DEFAULT_GROUPS: frozenset[str] = frozenset({"issues", "projects", "time", "search"})
 
 
 def parse_groups(raw: str | None) -> set[str]:

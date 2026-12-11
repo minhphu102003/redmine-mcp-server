@@ -19,7 +19,6 @@ from importlib.metadata import version, PackageNotFoundError
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 import argparse
-import threading
 
 # Configure basic logging before importing modules that log during init
 # REDMINE_MCP_LOG_LEVEL overrides the level (default INFO).
@@ -29,6 +28,12 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)-8s %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",
 )
+
+# FastMCP 4.2+ advertises `subscriptions/listen` on 2026-07-28 connections by
+# default. This server is stateless/serverless (each request is self-contained,
+# Render may spin down between requests), so we must not hold long-lived streams
+# open. Disable it before fastmcp is imported.
+os.environ.setdefault("FASTMCP_ENABLE_SUBSCRIPTIONS_LISTEN", "false")
 
 from .redmine_handler import mcp, _is_true_env  # noqa: E402
 from .oauth_middleware import RedmineOAuthMiddleware  # noqa: E402
@@ -200,11 +205,9 @@ def register_oauth_routes(target_app):
     target_app.add_route("/revoke", revoke_token, methods=["POST"])
 
 
-# --- Dual-transport: SSE (Claude Desktop) + Streamable HTTP (opencode) ---
-from fastmcp.server.http import create_sse_app, create_streamable_http_app  # noqa: E402
+# --- Stateless Streamable HTTP transport (protocol 2026-07-28) ---
 from starlette.applications import Starlette  # noqa: E402
 from starlette.routing import Mount, Route  # noqa: E402
-from contextlib import asynccontextmanager  # noqa: E402
 
 
 async def health_check(request):
@@ -214,38 +217,22 @@ async def health_check(request):
     )
 
 
-# SSE app for Claude Desktop
-sse_app = create_sse_app(
-    server=mcp,
-    message_path="/messages/",
-    sse_path="/",
-    auth=None,
-)
-
-# Streamable HTTP app for opencode
-http_app = create_streamable_http_app(
-    server=mcp,
-    streamable_http_path="/",
-    auth=None,
-    stateless_http=True,
-)
+# Stateless Streamable HTTP app. Each request is self-contained: no
+# Mcp-Session-Id and no server-side session, so any replica (or a spun-down
+# serverless instance) can serve any request. Per-request credentials arrive
+# via the dynamic-auth middleware. The legacy HTTP+SSE transport is deprecated
+# in the 2026-07-28 spec and is intentionally not mounted.
+mcp_app = mcp.http_app(path="/", stateless_http=True)
 
 
-# Combined lifespan - use http_app's lifespan which includes session manager
-@asynccontextmanager
-async def lifespan(app):
-    async with http_app.router.lifespan_context(app):
-        yield
-
-
-# Compose both transports on one app
+# Compose the stateless MCP endpoint with the health route. Streamable HTTP
+# requires the MCP app's lifespan so its session manager is initialized.
 app = Starlette(
     routes=[
         Route("/health", health_check, methods=["GET"]),
-        Mount("/sse", app=sse_app),
-        Mount("/mcp", app=http_app),
+        Mount("/mcp", app=mcp_app),
     ],
-    lifespan=lifespan,
+    lifespan=mcp_app.lifespan,
 )
 
 # Register OAuth2 middleware and endpoints only when auth mode is oauth
@@ -278,9 +265,9 @@ def main():
     parser = argparse.ArgumentParser(description="Redmine MCP Server")
     parser.add_argument(
         "--transport",
-        choices=["http", "stdio"],
+        choices=["http"],
         default="http",
-        help="Transport mode: 'http' (default) or 'stdio' (hybrid mode)",
+        help="Transport mode: stateless Streamable HTTP only (protocol 2026-07-28)",
     )
     parser.add_argument(
         "--host",
@@ -311,78 +298,9 @@ def main():
         )
         raise SystemExit(2)
 
-    if args.transport == "stdio":
-        logger.info("Starting in HYBRID mode (MCP tools via stdio, files via HTTP)")
-
-        # threading.Event lets the health-poll thread signal us the moment
-        # the HTTP server is accepting connections, so we can detect startup
-        # failures (e.g., port already in use) before proceeding with mcp.run().
-        _http_ready = threading.Event()
-
-        def _poll_ready(host: str, port: int, event: threading.Event):
-            """Poll /health until the server responds or we give up."""
-            import time
-            import urllib.request
-            import urllib.error
-
-            url = f"http://{host}:{port}/health"
-            deadline = time.monotonic() + 5.0
-            while time.monotonic() < deadline:
-                try:
-                    urllib.request.urlopen(url, timeout=0.5)  # noqa: S310
-                    event.set()
-                    return
-                except Exception:
-                    time.sleep(0.1)
-            # Timeout — leave event unset so main thread can warn
-
-        # Start uvicorn in a background thread for file serving and health checks.
-        # daemon=True so the thread exits automatically when the main thread ends.
-        http_thread = threading.Thread(
-            target=uvicorn.run,
-            args=(app,),
-            kwargs={
-                "host": args.host,
-                "port": args.port,
-                "log_config": None,
-                "access_log": False,  # Keep stderr clean for stdio
-            },
-            daemon=True,
-            name="RedmineHTTPBackgroundThread",
-        )
-        http_thread.start()
-
-        # Start a lightweight poller that sets _http_ready once /health responds
-        poll_thread = threading.Thread(
-            target=_poll_ready,
-            args=(args.host, args.port, _http_ready),
-            daemon=True,
-            name="RedmineHTTPReadyPoller",
-        )
-        poll_thread.start()
-
-        _STARTUP_TIMEOUT = 5.0
-        if _http_ready.wait(timeout=_STARTUP_TIMEOUT):
-            logger.info(
-                "HTTP background server ready on %s:%d (file serving & health)",
-                args.host,
-                args.port,
-            )
-        else:
-            logger.warning(
-                "HTTP background server did not become ready within %.0fs "
-                "(port %d may already be in use). "
-                "File serving may be unavailable — continuing with stdio MCP.",
-                _STARTUP_TIMEOUT,
-                args.port,
-            )
-
-        # Run MCP on stdio (blocking)
-        mcp.run()
-    else:
-        logger.info("Starting in HTTP mode (MCP and files via HTTP)")
-        # Run with our app directly so custom routes (well-known endpoints) are served
-        uvicorn.run(app, host=args.host, port=args.port, log_config=None)
+    logger.info("Starting stateless HTTP mode (Streamable HTTP, protocol 2026-07-28)")
+    # Run with our app directly so custom routes (well-known endpoints) are served
+    uvicorn.run(app, host=args.host, port=args.port, log_config=None)
 
 
 if __name__ == "__main__":

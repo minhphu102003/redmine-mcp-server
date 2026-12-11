@@ -926,7 +926,9 @@ async def create_redmine_project(
         is_read_only_mode=_is_read_only_mode,
         read_only_error=_READ_ONLY_ERROR,
         get_client=_get_redmine_client,
-        project_to_dict=lambda project: _project_to_dict(project, wrap_insecure_content),
+        project_to_dict=lambda project: _project_to_dict(
+            project, wrap_insecure_content
+        ),
         handle_error=_handle_redmine_error,
     )
 
@@ -2875,5 +2877,7 @@ async def list_user_memory() -> Dict[str, Any]:
 
 
 if __name__ == "__main__":
-    # Initialize and run the server
-    mcp.run(transport="stdio")
+    raise SystemExit(
+        "Start the server with the 'redmine-mcp-server' console script or "
+        "'python -m redmine_mcp_server.main' (stateless Streamable HTTP)."
+    )

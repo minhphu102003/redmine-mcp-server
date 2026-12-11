@@ -4,7 +4,7 @@ version = "1.1.0"
 description = "Turn Redmine into an AI coworker: MCP server plus ready-made agent skills for managers, developers and testers. Works with Claude Desktop, Codex, VS Code and any MCP client."
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 keywords = ["redmine", "mcp", "model-context-protocol", "project-management", "ai-agent", "ai-workflow"]
 authors = [
     {name = "Kevin Tan", email = "jingzheng.tan@gmail.com"},
@@ -19,7 +19,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -30,7 +29,7 @@ dependencies = [
     "python-dotenv>=1.0.0",
     "fastapi[standard]>=0.120.0",
     "httpx>=0.27.0",
-    "fastmcp>=3.0.0,<4",
+    "fastmcp>=4.2,<5",
     "python-redmine>=2.5.0",
     "uvicorn>=0.24.0",
     "google-api-python-client>=2.100.0",
