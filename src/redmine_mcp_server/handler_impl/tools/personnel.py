@@ -538,7 +538,9 @@ async def get_person_work_summary_impl(
         if "error" in resolved:
             return resolved
         uid = resolved["id"]
-        base_url = str(getattr(client, "url", "") or "").rstrip("/")
+        from ...dynamic_auth_middleware import get_public_url
+
+        base_url = str(get_public_url() or getattr(client, "url", "") or "").rstrip("/")
 
         scope = set(project_ids) if project_ids else None
 

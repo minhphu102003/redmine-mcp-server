@@ -492,8 +492,23 @@ async def _validate_parent_issue(
 
 
 def _issue_web_url(client: Any, issue_id: Any) -> Optional[str]:
-    """Build the web URL for an issue from the Redmine client base URL."""
-    base_url = getattr(client, "url", None)
+    """Build the web URL for an issue, preferring the public Redmine base URL.
+
+    The API base URL may be internal (e.g. http://redmine:3000), so the public
+    URL resolved from X-Redmine-Public-URL / REDMINE_PUBLIC_URL is used for
+    user-facing links, falling back to the client URL.
+    """
+    base_url = None
+    try:
+        from ...dynamic_auth_middleware import get_public_url
+
+        base_url = get_public_url()
+    except Exception:
+        base_url = None
+    if not isinstance(base_url, str) or not base_url.startswith(
+        ("http://", "https://")
+    ):
+        base_url = getattr(client, "url", None)
     if not isinstance(base_url, str) or not base_url.startswith(
         ("http://", "https://")
     ):
