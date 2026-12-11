@@ -29,6 +29,16 @@ docker compose up --build -d
 curl http://localhost:8000/health
 ```
 
+使用预构建镜像：
+
+```bash
+docker pull tobitobi123/redmine-mcp:latest
+docker run -d --name redmine-mcp-server -p 8000:8000 \
+  --env-file .env.docker tobitobi123/redmine-mcp:latest
+```
+
+镜像已内置服务器和 `skills/`，因此 skill over MCP 开箱即用。标签列表见 [Docker Hub](https://hub.docker.com/repository/docker/tobitobi123/redmine-mcp/tags)。
+
 全部配置项（认证模式、只读模式、SSL 等）见 [.env.example](./.env.example)。
 
 ### 3. 安装你通道的 skill（一行命令）
@@ -158,7 +168,9 @@ irm https://raw.githubusercontent.com/minhphu102003/redmine-mcp-server/develop/s
 
 ## 内部原理
 
-服务器提供 **39 个 MCP tool** 供 skill 代为调用：issue（创建/列表/更新/关联）、工时、wiki 页面、人员与绩效汇总、全局搜索，以及 Google Sheets 和 memory 工具。见 [MCP Tools](./docs/mcp-tools.md) 和 [Tool Reference](./docs/tool-reference.md)。
+服务器提供 **42 个 MCP tool** 供 skill 代为调用：项目（创建/列表、成员+角色）、issue（创建/列表/更新/关联）、工时、wiki 页面、人员与绩效汇总、全局搜索，以及 Google Sheets 和 memory 工具。见 [MCP Tools](./docs/mcp-tools.md) 和 [Tool Reference](./docs/tool-reference.md)。
+
+默认只暴露 **22 个 tool**（issues、projects、time、search）；发送 `X-MCP-Tools` 头可追加 wiki/personnel/sheets/memory（共 42 个）。传输为 **stateless Streamable HTTP**（`/mcp`，protocol 2026-07-28），需要 Python **3.11+** / FastMCP **4.2**。skill 也可通过 MCP 下发（见 [Skills over MCP](./docs/mcp-skills.md)）。
 
 | 认证模式 | 适用场景 |
 |---|---|

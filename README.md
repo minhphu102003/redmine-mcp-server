@@ -29,6 +29,16 @@ docker compose up --build -d
 curl http://localhost:8000/health
 ```
 
+Prefer a prebuilt image? The published one matches this branch:
+
+```bash
+docker pull tobitobi123/redmine-mcp:latest
+docker run -d --name redmine-mcp-server -p 8000:8000 \
+  --env-file .env.docker tobitobi123/redmine-mcp:latest
+```
+
+The image embeds the server **and** the skills folder, so skills over MCP work out of the box. Tags are listed on [Docker Hub](https://hub.docker.com/repository/docker/tobitobi123/redmine-mcp/tags).
+
 See [.env.example](./.env.example) for all settings (auth modes, read-only mode, SSL, ...).
 
 ### 3. Install the skills for your lane (one command)
@@ -67,24 +77,31 @@ Then restart your agent and say hello:
 
 ### 4. Connect your agent to the server
 
-The server speaks MCP at `http://127.0.0.1:8000/mcp`. Example for opencode (`opencode.json`):
+The server speaks **stateless Streamable HTTP** at `http://127.0.0.1:8000/mcp` (protocol 2026-07-28; no session id, no SSE, no stdio). Example for opencode (`opencode.json`):
 
 ```json
 {
   "mcp": {
-    "redmine": {
-      "type": "remote",
-      "url": "http://127.0.0.1:8000/mcp",
-      "headers": {
-        "X-Redmine-URL": "https://redmine.yourcompany.com",
-        "X-Redmine-API-Key": "your_api_key"
+    "servers": {
+      "redmine": {
+        "type": "remote",
+        "url": "http://127.0.0.1:8000/mcp/",
+        "headers": {
+          "X-Redmine-URL": "https://redmine.yourcompany.com",
+          "X-Redmine-API-Key": "your_api_key",
+          "X-MCP-Tools": "wiki,personnel,sheets,memory"
+        }
       }
     }
   }
 }
 ```
 
-The `X-Redmine-*` headers are only needed in `dynamic` auth mode; the default `legacy` mode uses the key from `.env.docker`. Configs for Claude Desktop, VS Code, Grok, Codex, and Cline live in [integrations.md](./docs/integrations.md). Keep secrets out of git (`"{env:REDMINE_API_KEY}"`, `env_http_headers`, ...). Restart your agent after editing.
+- `X-Redmine-*` headers are only needed in `dynamic` auth mode; the default `legacy` mode uses the key from `.env.docker`.
+- `X-MCP-Tools` is optional: without it the agent sees the 22 default tools; with it, wiki/personnel/sheets/memory groups are added (42 total). See [tool groups](./docs/mcp-tools.md#tool-groups-per-connection-filtering).
+- Want the skills served by the server instead of installed locally? Add `"experimental": { "mcp_skills": true }` next to `mcp` — see [Skills over MCP](./docs/mcp-skills.md).
+
+Configs for Claude Desktop, VS Code, Grok, Codex, and Cline live in [integrations.md](./docs/integrations.md). Keep secrets out of git (`"{env:REDMINE_API_KEY}"`, `env_http_headers`, ...). Restart your agent after editing.
 
 ### 5. Google Sheets (testers only)
 
@@ -108,6 +125,17 @@ The QA skills track test cases and bugs in Google Sheets via a service account:
 | [`bug-to-redmine`](./skills/bug-to-redmine/README.md) | 🧪 Tester | *"push bugs to Redmine"* → issues created, IDs written back |
 | [`status-sync`](./skills/status-sync/README.md) | 🧪 Tester | *"are devs done fixing?"* → sheet statuses synced from Redmine |
 | [`reopen-bug`](./skills/reopen-bug/README.md) | 🧪 Tester | *"reopen BUG-001"* → issue reopened via allowed workflow, sheet updated |
+
+### Or skip the install: let the server serve the skills
+
+The server already ships these skills and can hand them to the agent over MCP
+(SEP-2640). Clients that implement the extension — opencode v2 with
+`"experimental": { "mcp_skills": true }`, or any FastMCP-based client — see them
+namespace-prefixed (`redmine:redmine-issue-workflow`) and always read the copy
+inside the running image, so a rebuilt server updates every agent. Clients
+without the extension keep working normally with the tools and can still install
+skills locally as described above. Details and verification steps:
+[Skills over MCP](./docs/mcp-skills.md).
 
 ### For Claude Desktop users (testers & boss: no repo needed)
 
@@ -178,6 +206,10 @@ Short walkthroughs — watch first, then follow the steps above. Videos open in 
 
 The server exposes **42 MCP tools** the skills call on your behalf: projects (create/list, members + roles), issues (create/list/update/relations), time entries, wiki pages, personnel & performance summaries, global search, plus Google Sheets and memory tools. See [MCP Tools](./docs/mcp-tools.md) and [Tool Reference](./docs/tool-reference.md).
 
+Only the **22 default tools** (issues, projects, time, search) are listed until a client asks for more with the `X-MCP-Tools` header — that keeps the tool payload small for agents that never touch wiki, personnel, spreadsheets or memory. Write operations honour `REDMINE_MCP_READ_ONLY`, and `update_redmine_issue` / `reopen_bug` refuse status transitions that Redmine's workflow does not allow for the caller's role.
+
+Transport: **stateless Streamable HTTP** (`/mcp`, protocol 2026-07-28) — each request is self-contained, so any replica (or a spun-down serverless instance) can serve it. Python **3.11+**, FastMCP **4.2**. The agent also gets the **skills** of this repo served over MCP.
+
 | Auth mode | When to use |
 |---|---|
 | `legacy` (default) | Single user / shared credential — one API key in `.env` |
@@ -188,9 +220,10 @@ Set with `REDMINE_AUTH_MODE=legacy|oauth|dynamic`. Public deployments: prefer `o
 
 ## Docs
 
-- [MCP Tools](./docs/mcp-tools.md) — all tools and MCP resources
+- [MCP Tools](./docs/mcp-tools.md) — all tools, tool groups and MCP resources
+- [Skills over MCP](./docs/mcp-skills.md) — serve the agent skills through the server (SEP-2640)
 - [Tool Reference](./docs/tool-reference.md) — detailed parameter reference
-- [Docker & VPS deployment](./docs/docker-deployment.md) — local Docker detail, hardened VPS + HTTPS setup
+- [Docker & VPS deployment](./docs/docker-deployment.md) — local Docker, Docker Hub image, hardened VPS + HTTPS setup
 - [Claude Desktop setup](./docs/claude-desktop-setup.md) — MCP + skills on Claude Desktop
 - [OAuth Setup](./docs/oauth-setup.md) — per-user OAuth2 (Redmine 6.1+)
 - [Troubleshooting](./docs/troubleshooting.md) — common issues

@@ -29,6 +29,16 @@ docker compose up --build -d
 curl http://localhost:8000/health
 ```
 
+Muốn dùng image dựng sẵn? Image public khớp với nhánh này:
+
+```bash
+docker pull tobitobi123/redmine-mcp:latest
+docker run -d --name redmine-mcp-server -p 8000:8000 \
+  --env-file .env.docker tobitobi123/redmine-mcp:latest
+```
+
+Image đã nhúng cả server **và** thư mục `skills/`, nên skill over MCP dùng được ngay. Danh sách tag xem trên [Docker Hub](https://hub.docker.com/repository/docker/tobitobi123/redmine-mcp/tags).
+
 Xem [.env.example](./.env.example) để biết mọi thiết lập (chế độ auth, chế độ chỉ đọc, SSL, ...).
 
 ### 3. Cài skill cho làn của bạn (một lệnh)
@@ -67,24 +77,31 @@ Rồi khởi động lại agent và chào một câu:
 
 ### 4. Kết nối agent tới server
 
-Server nói MCP tại `http://127.0.0.1:8000/mcp`. Ví dụ với opencode (`opencode.json`):
+Server nói **stateless Streamable HTTP** tại `http://127.0.0.1:8000/mcp` (protocol 2026-07-28; không session id, không SSE, không stdio). Ví dụ với opencode (`opencode.json`):
 
 ```json
 {
   "mcp": {
-    "redmine": {
-      "type": "remote",
-      "url": "http://127.0.0.1:8000/mcp",
-      "headers": {
-        "X-Redmine-URL": "https://redmine.yourcompany.com",
-        "X-Redmine-API-Key": "your_api_key"
+    "servers": {
+      "redmine": {
+        "type": "remote",
+        "url": "http://127.0.0.1:8000/mcp/",
+        "headers": {
+          "X-Redmine-URL": "https://redmine.yourcompany.com",
+          "X-Redmine-API-Key": "your_api_key",
+          "X-MCP-Tools": "wiki,personnel,sheets,memory"
+        }
       }
     }
   }
 }
 ```
 
-Header `X-Redmine-*` chỉ cần ở chế độ auth `dynamic`; chế độ mặc định `legacy` dùng key trong `.env.docker`. Cấu hình cho Claude Desktop, VS Code, Grok, Codex và Cline xem tại [integrations.md](./docs/integrations.md). Giữ secret ngoài git (`"{env:REDMINE_API_KEY}"`, `env_http_headers`, ...). Khởi động lại agent sau khi sửa.
+- Header `X-Redmine-*` chỉ cần ở chế độ auth `dynamic`; chế độ mặc định `legacy` dùng key trong `.env.docker`.
+- `X-MCP-Tools` là tùy chọn: không gửi thì agent thấy 22 tool mặc định; gửi thì bật thêm nhóm wiki/personnel/sheets/memory (tổng 42). Xem [tool groups](./docs/mcp-tools.md#tool-groups-per-connection-filtering).
+- Muốn server tự phục vụ skill thay vì cài local? Thêm `"experimental": { "mcp_skills": true }` cạnh `mcp` — xem [Skills over MCP](./docs/mcp-skills.md).
+
+Cấu hình cho Claude Desktop, VS Code, Grok, Codex và Cline xem tại [integrations.md](./docs/integrations.md). Giữ secret ngoài git (`"{env:REDMINE_API_KEY}"`, `env_http_headers`, ...). Khởi động lại agent sau khi sửa.
 
 ### 5. Google Sheets (chỉ tester)
 
@@ -134,6 +151,10 @@ Rồi **Settings → Customize → Skills → Add Skill → Upload ZIP** (lặp 
 
 Bỏ `-Lane` (hoặc dùng `-Lane all`) để build cả 8 ZIP một lúc.
 
+### Hoặc bỏ qua bước cài: để server phục vụ skill
+
+Server đã mang sẵn bộ skill này và có thể đưa thẳng cho agent qua MCP (SEP-2640). Client hỗ trợ extension — opencode v2 với `"experimental": { "mcp_skills": true }`, hoặc bất kỳ client nền FastMCP — sẽ thấy skill kèm tiền tố namespace (`redmine:redmine-issue-workflow`) và luôn đọc bản nằm trong image đang chạy, nên rebuild server là mọi agent được cập nhật. Client không hỗ trợ extension vẫn dùng tool bình thường và cài skill local như trên. Chi tiết và cách kiểm tra: [Skills over MCP](./docs/mcp-skills.md).
+
 ### Cài user-level (opencode global / ChatGPT desktop)
 
 Nên dùng cách này khi bạn muốn skill **ở mọi nơi**, không chỉ một repo — opencode và app desktop ChatGPT đều tự quét `%USERPROFILE%\.agents\skills\`. Đây là đường dễ nhất cho 🧪 tester và 👔 sếp làm việc trong app desktop (opencode, Codex, ChatGPT) mà không dính tới repository:
@@ -158,7 +179,11 @@ Video walkthrough ngắn — xem trước rồi làm theo các bước trên. Vi
 
 ## Bên trong hoạt động thế nào
 
-Server phơi **39 MCP tool** để skill gọi thay bạn: issue (tạo/liệt kê/cập nhật/liên kết), time entries, trang wiki, nhân sự & tổng hợp hiệu suất, tìm kiếm toàn cục, cùng tool Google Sheets và memory. Xem [MCP Tools](./docs/mcp-tools.md) và [Tool Reference](./docs/tool-reference.md).
+Server phơi **42 MCP tool** để skill gọi thay bạn: project (tạo/liệt kê, member + role), issue (tạo/liệt kê/cập nhật/liên kết), time entries, trang wiki, nhân sự & tổng hợp hiệu suất, tìm kiếm toàn cục, cùng tool Google Sheets và memory. Xem [MCP Tools](./docs/mcp-tools.md) và [Tool Reference](./docs/tool-reference.md).
+
+Mặc định agent chỉ thấy **22 tool** (issues, projects, time, search); muốn thêm wiki/personnel/sheets/memory thì gửi header `X-MCP-Tools` (tổng 42) — nhờ vậy payload tool gọn cho agent không dùng tới. Mọi thao tác ghi đều tuân `REDMINE_MCP_READ_ONLY`, và `update_redmine_issue` / `reopen_bug` từ chối chuyển trạng thái mà workflow Redmine không cho phép với role của người gọi.
+
+Transport: **stateless Streamable HTTP** (`/mcp`, protocol 2026-07-28) — mỗi request độc lập nên replica nào (hay instance serverless đã ngủ đông) cũng phục vụ được. Python **3.11+**, FastMCP **4.2**. Agent còn nhận được bộ **skills** của repo này qua MCP.
 
 | Chế độ auth | Khi nào dùng |
 |---|---|
@@ -170,9 +195,10 @@ Server phơi **39 MCP tool** để skill gọi thay bạn: issue (tạo/liệt k
 
 ## Docs
 
-- [MCP Tools](./docs/mcp-tools.md) — mọi tool và MCP resource
+- [MCP Tools](./docs/mcp-tools.md) — mọi tool, tool group và MCP resource
+- [Skills over MCP](./docs/mcp-skills.md) — phục vụ skill qua server (SEP-2640)
 - [Tool Reference](./docs/tool-reference.md) — tham chiếu chi tiết tham số
-- [Docker & VPS deployment](./docs/docker-deployment.md) — chi tiết Docker local, VPS tăng cường + HTTPS
+- [Docker & VPS deployment](./docs/docker-deployment.md) — Docker local, image Docker Hub, VPS tăng cường + HTTPS
 - [Claude Desktop setup](./docs/claude-desktop-setup.md) — MCP + skill trên Claude Desktop
 - [OAuth Setup](./docs/oauth-setup.md) — OAuth2 theo từng user (Redmine 6.1+)
 - [Troubleshooting](./docs/troubleshooting.md) — lỗi thường gặp

@@ -490,39 +490,67 @@ This guide covers common issues and solutions for the Redmine MCP Server.
    redmine-mcp-server
    ```
 
-2. **Test MCP Endpoint**
+2. **Test the MCP endpoint**
    ```bash
-   # Should return MCP protocol response
-   curl http://localhost:8000/mcp
+   # a GET on /mcp is not a valid MCP request; initialize with POST instead
+   curl -sS -X POST http://localhost:8000/mcp/ \
+     -H "Content-Type: application/json" \
+     -H "Accept: application/json, text/event-stream" \
+     -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2026-07-28","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}'
+   # expect 200 and a serverInfo block (no Mcp-Session-Id: the server is stateless)
    ```
 
 3. **Reload Client Configuration**
    - Run MCP client's reload/refresh command
    - Reconnect to server
 
+4. **Check the tool groups** — 22 tools is the default. If your workflow needs wiki, personnel, Google Sheets or memory tools, send `X-MCP-Tools: wiki,personnel,sheets,memory`; calling a tool outside the enabled groups is rejected by design. See [tool groups](./mcp-tools.md#tool-groups-per-connection-filtering).
+
 ### HTTP Transport Errors
 
 **Symptoms:**
 - "HTTP transport not supported" errors
 - "HTTP transport failed" messages
+- Client works against another MCP server but not this one
+
+**What this server supports:** one stateless Streamable HTTP endpoint at
+`/mcp` (protocol 2026-07-28). SSE (`/sse`) and `stdio` were removed in v2.0.0,
+so the old workarounds no longer apply.
 
 **Solutions:**
 
-1. **Use HTTP-to-stdio Bridge** (for clients with limited HTTP support)
+1. **Point the client at `/mcp/`**
+   `POST /mcp` answers `307` and redirects to `/mcp/`. Most clients follow it,
+   some do not — using the trailing slash saves a round-trip and avoids the
+   error.
+
+2. **Use a client that speaks Streamable HTTP**
+   Modern clients (opencode v2, Claude Desktop via `mcp-remote --transport
+   http-only`, VS Code, Grok, Codex) all work. If your client only speaks
+   stdio, bridge it outward:
    ```json
    {
      "mcpServers": {
        "redmine": {
          "command": "npx",
-         "args": ["-y", "mcp-client-http", "http://127.0.0.1:8000/mcp"]
+         "args": ["-y", "mcp-remote", "http://127.0.0.1:8000/mcp/",
+                  "--transport", "http-only"]
        }
      }
    }
    ```
+   The bridge runs locally and talks stdio to the client — the server itself
+   never speaks stdio.
 
-2. **Verify Client Supports HTTP**
-   - Check your MCP client's documentation
-   - Some clients require specific transport types
+3. **Expect no session header**
+   Responses do not carry `Mcp-Session-Id`, and `initialize` on every request is
+   fine. A client that insists on sticky sessions or server-side state is
+   incompatible with a stateless deployment; keep it on a single instance.
+
+4. **Skills missing while tools work**
+   That is the client, not the transport: skills are served through SEP-2640 and
+   need client support (`"experimental": { "mcp_skills": true }` on opencode).
+   See [Skills over MCP](./mcp-skills.md).
 
 ---
 

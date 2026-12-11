@@ -29,6 +29,16 @@ docker compose up --build -d
 curl http://localhost:8000/health
 ```
 
+ビルド済みイメージを使う場合:
+
+```bash
+docker pull tobitobi123/redmine-mcp:latest
+docker run -d --name redmine-mcp-server -p 8000:8000 \
+  --env-file .env.docker tobitobi123/redmine-mcp:latest
+```
+
+イメージにはサーバー本体と`skills/`が含まれるため、skill over MCPもそのまま動作します。タグ一覧: [Docker Hub](https://hub.docker.com/repository/docker/tobitobi123/redmine-mcp/tags)。
+
 全設定(authモード、読み取り専用モード、SSL等)は[.env.example](./.env.example)参照。
 
 ### 3. レーン用のskillをインストール (ワンコマンド)
@@ -158,7 +168,9 @@ irm https://raw.githubusercontent.com/minhphu102003/redmine-mcp-server/develop/s
 
 ## 内部の仕組み
 
-サーバーはskillが代行呼び出しする**39のMCPツール**を公開しています。イシュー(作成/一覧/更新/関連)、時間記録、wikiページ、人員&パフォーマンスサマリー、全体検索、Google Sheets・memoryツール。 [MCP Tools](./docs/mcp-tools.md)と[Tool Reference](./docs/tool-reference.md)参照。
+サーバーはskillが代行呼び出しする**42のMCPツール**を公開しています。プロジェクト(作成/一覧、メンバー+ロール)、イシュー(作成/一覧/更新/関連)、時間記録、wikiページ、人員&パフォーマンスサマリー、全体検索、Google Sheets・memoryツール。 [MCP Tools](./docs/mcp-tools.md)と[Tool Reference](./docs/tool-reference.md)参照。
+
+デフォルトでは**22ツール**(issues・projects・time・search)のみ公開され、`X-MCP-Tools`ヘッダーでwiki/personnel/sheets/memoryを追加できます(合計42)。Transportは**stateless Streamable HTTP**(`/mcp`、protocol 2026-07-28)で、Python **3.11+** / FastMCP **4.2**が必要です。skillはMCP経由でも配信できます([Skills over MCP](./docs/mcp-skills.md))。
 
 | Authモード | 使用場面 |
 |---|---|

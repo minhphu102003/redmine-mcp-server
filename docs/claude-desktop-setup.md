@@ -54,7 +54,7 @@ Mở file `claude_desktop_config.json` và thêm nội dung sau vào object `mcp
       "args": [
         "-y",
         "mcp-remote",
-        "http://127.0.0.1:8000/mcp",
+        "http://127.0.0.1:8000/mcp/",
         "--transport",
         "http-only",
         "--header",
@@ -80,7 +80,7 @@ Mở file `claude_desktop_config.json` và thêm nội dung sau vào object `mcp
 
 1. **Restart Claude Desktop** hoàn toàn (right-click tray → Exit → mở lại)
 2. Hỏi Claude: **"List all your available MCP tools"**
-3. Nếu thấy **37 tools** (list_redmine_projects, create_redmine_issue, ...) → OK
+3. Nếu thấy **22 tools** (42 nếu gửi thêm header `X-MCP-Tools` — xem [tool groups](./mcp-tools.md#tool-groups-per-connection-filtering)) (list_redmine_projects, create_redmine_issue, ...) → OK
 4. Thử gọi 1 tool: **"List all Redmine projects"**
 
 ---
