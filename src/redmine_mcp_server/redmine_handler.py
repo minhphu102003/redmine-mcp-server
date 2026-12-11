@@ -11,6 +11,9 @@ and provides comprehensive error handling for network and authentication issues.
 Tools provided:
     - get_redmine_issue: Retrieve detailed information about a specific issue
     - list_redmine_projects: Get a list of all accessible Redmine projects
+    - create_redmine_project: Create a new Redmine project (admin)
+    - list_redmine_roles: List roles available for project members
+    - add_redmine_project_members: Add members and assign roles to a project
 
 Environment Variables Required:
     - REDMINE_URL: Base URL of the Redmine instance
@@ -73,10 +76,12 @@ from .security import (  # noqa: E402
     SSRFSafeHTTPAdapter,
 )
 from .handler_impl.tools import (  # noqa: E402
+    add_redmine_project_members_impl,
     append_google_sheet_impl,
     create_redmine_issue_with_subtasks_impl,
     create_redmine_issue_impl,
     create_redmine_issue_relation_impl,
+    create_redmine_project_impl,
     create_redmine_wiki_page_impl,
     create_redmine_issues_from_bugs_impl,
     create_test_cases_on_sheet_impl,
@@ -94,6 +99,7 @@ from .handler_impl.tools import (  # noqa: E402
     list_redmine_issue_statuses_impl,
     list_redmine_issues_impl,
     list_redmine_projects_impl,
+    list_redmine_roles_impl,
     list_time_entries_impl,
     list_time_entry_activities_impl,
     read_google_sheet_impl,
@@ -120,6 +126,7 @@ from .serializers import (  # noqa: E402
     _attachments_to_list,
     _version_to_dict,
     _membership_to_dict,
+    _project_to_dict,
     _time_entry_to_dict,
     _wiki_page_to_dict,
 )
@@ -809,6 +816,167 @@ async def list_redmine_projects() -> List[Dict[str, Any]]:
     """
     return await list_redmine_projects_impl(
         get_client=_get_redmine_client,
+        handle_error=_handle_redmine_error,
+    )
+
+
+@mcp.tool()
+@log_tool_call
+async def create_redmine_project(
+    name: Annotated[
+        str,
+        Field(description="Display name of the new project (required)."),
+    ],
+    identifier: Annotated[
+        str,
+        Field(
+            description=(
+                "Unique URL slug of the project (required). Lowercase letters,"
+                " digits, dashes and underscores only, cannot be digits only and"
+                " cannot be the reserved word 'new'. Example: 'cse-portal'."
+            )
+        ),
+    ],
+    description: Annotated[
+        str,
+        Field(description="Project description (Textile/Wiki markup supported)."),
+    ] = "",
+    homepage: Annotated[
+        str,
+        Field(description="Homepage URL of the project."),
+    ] = "",
+    is_public: Annotated[
+        bool,
+        Field(
+            description=(
+                "Whether the project is public (visible to non-members/anonymous)."
+                " Defaults to True."
+            )
+        ),
+    ] = True,
+    parent_id: Annotated[
+        Optional[int],
+        Field(
+            description=(
+                "ID of the parent project to nest this project under. Omit for a"
+                " top-level project."
+            )
+        ),
+    ] = None,
+    inherit_members: Annotated[
+        bool,
+        Field(
+            description=(
+                "When True, the project inherits the members of its parent project."
+            )
+        ),
+    ] = False,
+    enabled_module_names: Annotated[
+        Optional[List[str]],
+        Field(
+            description=(
+                "Project modules to enable, e.g. ['issue_tracking', 'time_tracking',"
+                " 'wiki']. Valid values: issue_tracking, time_tracking, news,"
+                " documents, files, wiki, repository, boards, calendar, gantt."
+                " Omit to use the Redmine default modules."
+            )
+        ),
+    ] = None,
+    tracker_ids: Annotated[
+        Optional[List[int]],
+        Field(
+            description=(
+                "IDs of the trackers to enable in the project, e.g. [1, 2, 3]."
+                " Omit to use the Redmine default trackers."
+            )
+        ),
+    ] = None,
+    custom_field_values: Annotated[
+        Optional[Dict[str, Any]],
+        Field(
+            description=(
+                "Project custom field values as a mapping of custom field ID to"
+                " value, e.g. {'3': 'Internal'}. Omit when the project has no"
+                " required custom fields."
+            )
+        ),
+    ] = None,
+) -> Dict[str, Any]:
+    """Create a new Redmine project.
+
+    Use when an administrator asks to set up a new project. The credential
+    must have the add_project permission (Redmine administrators always do);
+    otherwise Redmine returns a 403. Identifier must be unique. Returns the
+    created project including its ID and identifier.
+    """
+    return await create_redmine_project_impl(
+        name,
+        identifier,
+        description=description,
+        homepage=homepage,
+        is_public=is_public,
+        parent_id=parent_id,
+        inherit_members=inherit_members,
+        enabled_module_names=enabled_module_names,
+        tracker_ids=tracker_ids,
+        custom_field_values=custom_field_values,
+        is_read_only_mode=_is_read_only_mode,
+        read_only_error=_READ_ONLY_ERROR,
+        get_client=_get_redmine_client,
+        project_to_dict=lambda project: _project_to_dict(project, wrap_insecure_content),
+        handle_error=_handle_redmine_error,
+    )
+
+
+@mcp.tool()
+@log_tool_call
+async def list_redmine_roles() -> List[Dict[str, Any]]:
+    """List Redmine roles and their IDs.
+
+    Call this before add_redmine_project_members when you need to know which
+    role names/IDs are valid (e.g. Manager, Developer, Reporter).
+    """
+    return await list_redmine_roles_impl(
+        get_client=_get_redmine_client,
+        wrap_content=wrap_insecure_content,
+        handle_error=_handle_redmine_error,
+    )
+
+
+@mcp.tool()
+@log_tool_call
+async def add_redmine_project_members(
+    project_id: Annotated[
+        Union[str, int],
+        Field(description="ID or identifier of the project to add members to."),
+    ],
+    members: Annotated[
+        List[Dict[str, Any]],
+        Field(
+            description=(
+                "List of members to add. Each item: {'user': <user id, name or"
+                " login — a group id also works>, 'role_names': ['Developer',"
+                " 'Manager']} — role names are resolved case-insensitively against"
+                " the live role list. Optionally use 'role_ids': [<id>, ...] instead"
+                " of role_names, or 'user_id' instead of 'user'."
+            )
+        ),
+    ],
+) -> Dict[str, Any]:
+    """Add members and assign their roles to a Redmine project.
+
+    Use after creating a project (or on an existing one) to grant people
+    access with specific roles. Requires the manage members permission
+    (Redmine administrators always have it). Returns the added memberships
+    plus any per-member failures (e.g. already a member, unknown role name).
+    """
+    return await add_redmine_project_members_impl(
+        project_id,
+        members,
+        is_read_only_mode=_is_read_only_mode,
+        read_only_error=_READ_ONLY_ERROR,
+        get_client=_get_redmine_client,
+        membership_to_dict=_membership_to_dict,
         handle_error=_handle_redmine_error,
     )
 

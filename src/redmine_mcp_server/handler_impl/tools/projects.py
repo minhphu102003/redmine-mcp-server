@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Union
+from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Union
 
 HandleErrorFn = Callable[
     [Exception, str, Optional[dict[str, Any]]],
@@ -44,6 +44,254 @@ async def list_redmine_projects_impl(
         ]
     except Exception as e:
         return [handle_error(e, "listing projects", None)]
+
+
+async def create_redmine_project_impl(
+    name: str,
+    identifier: str,
+    *,
+    description: str = "",
+    homepage: str = "",
+    is_public: bool = True,
+    parent_id: Optional[int] = None,
+    inherit_members: bool = False,
+    enabled_module_names: Optional[List[str]] = None,
+    tracker_ids: Optional[List[int]] = None,
+    custom_field_values: Optional[Dict[str, Any]] = None,
+    is_read_only_mode: Callable[[], bool],
+    read_only_error: Mapping[str, Any],
+    get_client: Callable[[], Any],
+    project_to_dict: Callable[[Any], Dict[str, Any]],
+    handle_error: HandleErrorFn,
+) -> Dict[str, Any]:
+    """Create a new Redmine project (requires the add_project permission/admin)."""
+    if is_read_only_mode():
+        return dict(read_only_error)
+
+    name = (name or "").strip()
+    identifier = (identifier or "").strip()
+    if not name:
+        return {"error": "Project name is required."}
+    if not identifier:
+        return {"error": "Project identifier is required."}
+
+    params: Dict[str, Any] = {
+        "name": name,
+        "identifier": identifier,
+        "is_public": bool(is_public),
+    }
+    if description:
+        params["description"] = description
+    if homepage:
+        params["homepage"] = homepage
+    if parent_id is not None:
+        params["parent_id"] = parent_id
+    if inherit_members:
+        params["inherit_members"] = inherit_members
+    if enabled_module_names:
+        params["enabled_module_names"] = list(enabled_module_names)
+    if tracker_ids:
+        params["tracker_ids"] = list(tracker_ids)
+    if custom_field_values:
+        params["custom_field_values"] = custom_field_values
+
+    try:
+        client = get_client()
+        if client is None:
+            return handle_error(
+                RuntimeError("Redmine client not initialized"),
+                "creating project",
+                {"resource_type": "project", "resource_id": identifier},
+            )
+        project = await asyncio.to_thread(client.project.create, **params)
+        return project_to_dict(project)
+    except Exception as e:
+        return handle_error(
+            e,
+            f"creating project '{identifier}'",
+            {"resource_type": "project", "resource_id": identifier},
+        )
+
+
+async def list_redmine_roles_impl(
+    *,
+    get_client: Callable[[], Any],
+    wrap_content: Callable[[Any], Any],
+    handle_error: HandleErrorFn,
+) -> List[Dict[str, Any]]:
+    """List the roles (with their IDs) that can be granted to project members."""
+    try:
+        client = get_client()
+        if client is None:
+            return [
+                handle_error(
+                    RuntimeError("Redmine client not initialized"),
+                    "listing roles",
+                    None,
+                )
+            ]
+        roles = await asyncio.to_thread(client.role.all)
+        return [
+            {
+                "id": getattr(role, "id", None),
+                "name": wrap_content(getattr(role, "name", "")),
+                "builtin": getattr(role, "builtin", None),
+            }
+            for role in roles
+        ]
+    except Exception as e:
+        return [handle_error(e, "listing roles", None)]
+
+
+async def _resolve_project_member_user(
+    client: Any, raw: Any
+) -> "tuple[Optional[int], Optional[str]]":
+    """Resolve a member reference (user/group id, or name/login) to an id.
+
+    Returns ``(user_id, None)`` on success or ``(None, error_message)`` when the
+    reference is missing, unknown, or ambiguous (multiple people share a name).
+    """
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return None, "user is required for each member (user id, name or login)."
+
+    if isinstance(raw, int) or (isinstance(raw, str) and raw.strip().isdigit()):
+        uid = int(str(raw).strip())
+        try:
+            user = await asyncio.to_thread(client.user.get, uid)
+            return getattr(user, "id", uid), None
+        except Exception:
+            pass
+        try:
+            group = await asyncio.to_thread(client.group.get, uid)
+            return getattr(group, "id", uid), None
+        except Exception:
+            return None, f"No Redmine user or group with id {uid}."
+
+    query = str(raw).strip()
+    matches = await asyncio.to_thread(lambda: list(client.user.filter(name=query)))
+    active = [u for u in matches if getattr(u, "status", 1) == 1]
+    if not active:
+        return None, f"No active Redmine user matching '{query}'."
+    if len(active) > 1:
+        candidates = ", ".join(
+            f"{getattr(u, 'name', None) or getattr(u, 'login', '?')} "
+            f"(id {getattr(u, 'id', '?')})"
+            for u in active
+        )
+        return None, (
+            f"Multiple users match '{query}': {candidates}. Pass a user id instead."
+        )
+    return getattr(active[0], "id", None), None
+
+
+async def add_redmine_project_members_impl(
+    project_id: Union[str, int],
+    members: List[Dict[str, Any]],
+    *,
+    is_read_only_mode: Callable[[], bool],
+    read_only_error: Mapping[str, Any],
+    get_client: Callable[[], Any],
+    membership_to_dict: Callable[[Any], Dict[str, Any]],
+    handle_error: HandleErrorFn,
+) -> Dict[str, Any]:
+    """Add one or more members (and their roles) to a Redmine project.
+
+    Each member dict must contain ``user`` (a user/group id, name or login) or
+    ``user_id`` and either ``role_names`` (resolved case-insensitively against
+    the live role list) or ``role_ids``. Members that fail (e.g. already a
+    member, unknown role name, ambiguous user) are reported individually so a
+    partially successful batch is still visible.
+    """
+    if is_read_only_mode():
+        return dict(read_only_error)
+
+    if not members:
+        return {"error": "At least one member is required."}
+
+    try:
+        client = get_client()
+        if client is None:
+            return handle_error(
+                RuntimeError("Redmine client not initialized"),
+                f"adding members to project {project_id}",
+                {"resource_type": "project", "resource_id": project_id},
+            )
+
+        needs_role_lookup = any(member.get("role_names") for member in members)
+        roles_by_name: Dict[str, int] = {}
+        if needs_role_lookup:
+            roles = await asyncio.to_thread(client.role.all)
+            roles_by_name = {
+                str(getattr(role, "name", "")).strip().lower(): getattr(
+                    role, "id", None
+                )
+                for role in roles
+            }
+
+        added: List[Dict[str, Any]] = []
+        failed: List[Dict[str, Any]] = []
+
+        for member in members:
+            raw_user = member.get("user", member.get("user_id"))
+            user_id, user_error = await _resolve_project_member_user(client, raw_user)
+            if user_error:
+                failed.append({**member, "error": user_error})
+                continue
+
+            role_ids: List[int] = list(member.get("role_ids") or [])
+            unknown_roles: List[str] = []
+            for role_name in member.get("role_names") or []:
+                resolved = roles_by_name.get(str(role_name).strip().lower())
+                if resolved is None:
+                    unknown_roles.append(str(role_name))
+                elif resolved not in role_ids:
+                    role_ids.append(resolved)
+
+            if unknown_roles:
+                failed.append(
+                    {
+                        "user_id": user_id,
+                        "error": (
+                            "Unknown role name(s): "
+                            + ", ".join(unknown_roles)
+                            + ". Call list_redmine_roles for valid names."
+                        ),
+                    }
+                )
+                continue
+
+            if not role_ids:
+                failed.append(
+                    {
+                        "user_id": user_id,
+                        "error": "At least one role (role_names or role_ids) is required.",
+                    }
+                )
+                continue
+
+            try:
+                membership = await asyncio.to_thread(
+                    client.project_membership.create,
+                    project_id=project_id,
+                    user_id=user_id,
+                    role_ids=role_ids,
+                )
+                added.append(membership_to_dict(membership))
+            except Exception as member_error:
+                failed.append({"user_id": user_id, "error": str(member_error)})
+
+        return {
+            "project_id": project_id,
+            "added": added,
+            "failed": failed,
+            "summary": {"added": len(added), "failed": len(failed)},
+        }
+    except Exception as e:
+        return handle_error(
+            e,
+            f"adding members to project {project_id}",
+            {"resource_type": "project", "resource_id": project_id},
+        )
 
 
 async def list_project_issue_custom_fields_impl(

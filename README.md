@@ -176,7 +176,7 @@ Short walkthroughs — watch first, then follow the steps above. Videos open in 
 
 ## Under the hood
 
-The server exposes **39 MCP tools** the skills call on your behalf: issues (create/list/update/relations), time entries, wiki pages, personnel & performance summaries, global search, plus Google Sheets and memory tools. See [MCP Tools](./docs/mcp-tools.md) and [Tool Reference](./docs/tool-reference.md).
+The server exposes **42 MCP tools** the skills call on your behalf: projects (create/list, members + roles), issues (create/list/update/relations), time entries, wiki pages, personnel & performance summaries, global search, plus Google Sheets and memory tools. See [MCP Tools](./docs/mcp-tools.md) and [Tool Reference](./docs/tool-reference.md).
 
 | Auth mode | When to use |
 |---|---|

@@ -9,7 +9,7 @@ from .issues import (
     _journals_to_list,
     _version_to_dict,
 )
-from .projects import _membership_to_dict
+from .projects import _membership_to_dict, _project_to_dict
 from .time_entries import _time_entry_to_dict
 from .wiki import _wiki_page_to_dict
 
@@ -24,6 +24,7 @@ __all__ = [
     "_attachments_to_list",
     "_version_to_dict",
     "_membership_to_dict",
+    "_project_to_dict",
     "_time_entry_to_dict",
     "_wiki_page_to_dict",
 ]

@@ -9,11 +9,14 @@ from .issues import (
     update_redmine_issue_impl,
 )
 from .projects import (
+    add_redmine_project_members_impl,
+    create_redmine_project_impl,
     list_project_issue_categories_impl,
     list_project_issue_custom_fields_impl,
     list_project_members_impl,
     list_project_trackers_impl,
     list_redmine_projects_impl,
+    list_redmine_roles_impl,
     list_redmine_versions_impl,
 )
 from .project_context import get_project_issue_context_impl
@@ -63,8 +66,10 @@ from .personnel import (
 )
 
 __all__ = [
+    "add_redmine_project_members_impl",
     "create_redmine_issue_with_subtasks_impl",
     "create_redmine_issue_impl",
+    "create_redmine_project_impl",
     "create_redmine_wiki_page_impl",
     "create_time_entry_impl",
     "delete_redmine_wiki_page_impl",
@@ -77,6 +82,7 @@ __all__ = [
     "list_project_trackers_impl",
     "list_redmine_issues_impl",
     "list_redmine_projects_impl",
+    "list_redmine_roles_impl",
     "list_redmine_versions_impl",
     "list_time_entries_impl",
     "list_time_entry_activities_impl",
