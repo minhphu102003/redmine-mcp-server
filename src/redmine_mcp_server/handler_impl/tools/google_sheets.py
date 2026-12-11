@@ -1246,7 +1246,8 @@ async def reopen_bug_impl(
                 return {
                     "error": (
                         f"Status transition to 'In Progress' (id={target_status_id}) "
-                        f"is not allowed for issue #{redmine_id} by Redmine workflow / your role."
+                        f"is not allowed for issue #{redmine_id} "
+                        "by Redmine workflow / your role."
                     ),
                     "redmine_issue_id": redmine_id,
                     "current_status": getattr(current_status, "name", None),

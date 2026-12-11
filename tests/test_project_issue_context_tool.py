@@ -43,13 +43,31 @@ def _mock_project(**kwargs):
     return project
 
 
+def _mock_current_user():
+    user = Mock()
+    user.id = 7
+    user.login = "alice"
+    user.firstname = "Alice"
+    user.lastname = "Doe"
+    user.admin = False
+    user.memberships = []
+    return user
+
+
+def _mock_client(**project_kwargs):
+    return Mock(
+        project=Mock(get=Mock(return_value=_mock_project(**project_kwargs))),
+        user=Mock(get=Mock(return_value=_mock_current_user())),
+    )
+
+
 class TestGetProjectIssueContextImpl:
     """Unit tests for the impl-level aggregation logic."""
 
     @pytest.mark.asyncio
     async def test_aggregates_all_sections(self):
         deps = _fake_deps()
-        client = Mock(project=Mock(get=Mock(return_value=_mock_project())))
+        client = _mock_client()
         deps["get_client"] = Mock(return_value=client)
 
         with (
@@ -111,6 +129,8 @@ class TestGetProjectIssueContextImpl:
         assert result["project"]["id"] == 1
         assert result["project"]["name"] == "My Project"
         assert result["project"]["identifier"] == "my-project"
+        assert result["current_user"]["login"] == "alice"
+        assert result["current_user"]["project_roles"] == []
         assert result["tracker_id"] is None
         assert result["trackers"] == [{"id": 1, "name": "Bug"}]
         assert result["categories"] == [{"id": 1, "name": "Frontend"}]
@@ -132,7 +152,7 @@ class TestGetProjectIssueContextImpl:
     @pytest.mark.asyncio
     async def test_tracker_id_passed_to_custom_fields_filter(self):
         deps = _fake_deps()
-        client = Mock(project=Mock(get=Mock(return_value=_mock_project())))
+        client = _mock_client()
         deps["get_client"] = Mock(return_value=client)
 
         custom_fields_impl = AsyncMock(return_value=[])
@@ -184,7 +204,7 @@ class TestGetProjectIssueContextImpl:
     @pytest.mark.asyncio
     async def test_partial_section_failure_keeps_other_sections(self):
         deps = _fake_deps()
-        client = Mock(project=Mock(get=Mock(return_value=_mock_project())))
+        client = _mock_client()
         deps["get_client"] = Mock(return_value=client)
 
         with (

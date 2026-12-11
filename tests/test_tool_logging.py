@@ -196,8 +196,10 @@ async def test_decorated_tool_registers_with_schema():
 
 @pytest.mark.asyncio
 async def test_all_server_tools_registered():
-    """All 39 server tools stay registered after adding the decorator."""
+    """The default tool groups stay registered after adding the decorator."""
     from redmine_mcp_server.redmine_handler import mcp
 
     tools = await mcp.list_tools()
-    assert len(tools) == 39
+    # Default groups (issues, projects, time, search) only; heavy groups are
+    # opt-in through the X-MCP-Tools header.
+    assert len(tools) == 22

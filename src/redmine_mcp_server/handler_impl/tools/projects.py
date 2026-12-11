@@ -235,9 +235,9 @@ async def add_redmine_project_members_impl(
         if needs_role_lookup:
             roles = await asyncio.to_thread(client.role.all)
             roles_by_name = {
-                str(getattr(role, "name", "")).strip().lower(): getattr(
-                    role, "id", None
-                )
+                str(getattr(role, "name", ""))
+                .strip()
+                .lower(): getattr(role, "id", None)
                 for role in roles
             }
 
@@ -277,7 +277,9 @@ async def add_redmine_project_members_impl(
                 failed.append(
                     {
                         "user_id": user_id,
-                        "error": "At least one role (role_names or role_ids) is required.",
+                        "error": (
+                            "At least one role (role_names or role_ids) is required."
+                        ),
                     }
                 )
                 continue
@@ -305,8 +307,8 @@ async def add_redmine_project_members_impl(
                         {
                             "user_id": user_id,
                             "error": (
-                                "Non-admin users cannot assign role 'Manager Assistant' "
-                                "to this user."
+                                "Non-admin users cannot assign role "
+                                "'Manager Assistant' to this user."
                             ),
                         }
                     )

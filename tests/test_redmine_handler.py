@@ -1150,6 +1150,10 @@ class TestRedmineHandler:
         status.name = "Closed"
         mock_redmine.issue_status.all.return_value = [status]
 
+        # The workflow guard reads the live allowed statuses for the issue.
+        mock_redmine_issue.status = Mock(id=1, name="New")
+        mock_redmine_issue.allowed_statuses = [status]
+
         from redmine_mcp_server.redmine_handler import update_redmine_issue
 
         result = await update_redmine_issue(123, {"status_name": "Closed"})

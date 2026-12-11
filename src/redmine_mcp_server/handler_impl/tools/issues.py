@@ -586,7 +586,9 @@ async def create_redmine_issue_impl(
                     None,
                 )
                 if matched_tracker is not None:
-                    tracker_name = str(getattr(matched_tracker, "name", "") or "") or None
+                    tracker_name = (
+                        str(getattr(matched_tracker, "name", "") or "") or None
+                    )
                     if getattr(matched_tracker, "can_add_issues", None) is False:
                         allowed_list = [
                             {
@@ -750,13 +752,16 @@ async def update_redmine_issue_impl(
             current_status_id = getattr(current_status, "id", None)
             raw_allowed = getattr(current_issue, "allowed_statuses", None) or []
             allowed_ids = {
-                getattr(st, "id", None) for st in raw_allowed if getattr(st, "id", None) is not None
+                getattr(st, "id", None)
+                for st in raw_allowed
+                if getattr(st, "id", None) is not None
             }
             if req_status_id != current_status_id and req_status_id not in allowed_ids:
                 return {
                     "error": (
-                        f"Status transition to status_id={req_status_id} is not allowed "
-                        f"for issue #{issue_id} by Redmine workflow / your role."
+                        f"Status transition to status_id={req_status_id} "
+                        f"is not allowed for issue #{issue_id} "
+                        "by Redmine workflow / your role."
                     ),
                     "issue_id": issue_id,
                     "current_status": (
