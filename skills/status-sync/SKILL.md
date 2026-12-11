@@ -1,6 +1,7 @@
 ---
 name: status-sync
-description: Use when the user wants to sync Redmine issue statuses back to the Google Sheet "Bugs", e.g. "check dev fix chưa", "sync trạng thái từ Redmine", "update sheet status from Redmine", "đồng bộ trạng thái Redmine về sheet", "check Redmine status". Requires: Bugs sheet with redmine_issue_id already filled (run bug-to-redmine first). Reads bugs with redmine_issue_id, checks Redmine for current status/done_ratio/journals, maps to sheet status, detects reject/deferred/need_info/duplicate, and updates TestCases when bugs close. Use ONLY for status synchronization, NOT for creating issues, reopening bugs, or generating test cases.
+description: >-
+  Use when the user wants to sync Redmine issue statuses back to the Google Sheet "Bugs", e.g. "check dev fix chưa", "sync trạng thái từ Redmine", "update sheet status from Redmine", "đồng bộ trạng thái Redmine về sheet", "check Redmine status". Requires: Bugs sheet with redmine_issue_id already filled (run bug-to-redmine first). Reads bugs with redmine_issue_id, checks Redmine for current status/done_ratio/journals, maps to sheet status, detects reject/deferred/need_info/duplicate, and updates TestCases when bugs close. Use ONLY for status synchronization, NOT for creating issues, reopening bugs, or generating test cases.
 ---
 
 # Status Sync

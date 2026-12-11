@@ -1,44 +1,53 @@
 # Google Sheets Schema
 
-This file is created only for **testers**. It maps Redmine projects to test management spreadsheets.
+Testers only. Maps Redmine projects to QA spreadsheets. Stored in server-side memory under the key `.google-sheets`.
 
 ## Service Account
 
 `redmine-mcp-sheets@robotic-jet-430316-k5.iam.gserviceaccount.com`
+
 Users create their own Google Sheet and share it with this email (Editor permission).
 
 ## Schema
 
 ```json
 {
-  "version": 1,
-  "default_folder_id": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms",
   "projects": [
     {
       "redmine_project_id": 12,
       "redmine_project_name": "Example Project",
-      "spreadsheet_id": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms",
-      "spreadsheet_url": "https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms/edit",
+      "spreadsheet_id": "abc123XYZ",
+      "spreadsheet_url": "https://docs.google.com/spreadsheets/d/abc123XYZ/edit",
       "spreadsheet_title": "Example Project - QA Test Management",
       "sheets": {
         "testcases": "TestCases",
         "bugs": "Bugs"
       },
-      "created_at": "2026-08-26T00:00:00Z"
+      "us_color_index": 0,
+      "us_id_counter": 1
     }
   ],
-  "fetched_at": "2026-08-26T00:00:00Z"
+  "fetched_at": "2026-08-29T00:00:00Z"
 }
 ```
 
-- `version`: `1`.
-- `default_folder_id` (optional): Google Drive folder ID where new sheets are created. `null` = My Drive. Server-side only.
-- `projects`: array of project-to-sheet mappings. A tester can have multiple projects, each with its own spreadsheet.
-  - `redmine_project_id`: must match `project.id` in `.redmine`.
-  - `spreadsheet_id`: the Google Sheets spreadsheet ID.
-  - `spreadsheet_url`: direct link to the spreadsheet.
-  - `sheets.testcases`: name of the TestCases sheet (default: "TestCases").
-  - `sheets.bugs`: name of the Bugs sheet (default: "Bugs").
-- `fetched_at`: current time, ISO 8601 with `Z` (UTC).
-- Strip all `<insecure-content-...>` wrapper tags from names.
-- The file contains no secrets (service account email only, not the key) — safe to commit.
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `projects` | array | yes | One mapping per Redmine project. |
+| `redmine_project_id` | int | yes | Must match `project.id` in `.redmine`. |
+| `redmine_project_name` | string | yes | Redmine project name. |
+| `spreadsheet_id` | string | yes | Google Sheets ID (between `/d/` and `/edit`). |
+| `spreadsheet_url` | string | yes | Full spreadsheet URL. |
+| `spreadsheet_title` | string | no | Spreadsheet title, when known. |
+| `sheets.testcases` | string | yes | TestCases tab name (default `TestCases`). |
+| `sheets.bugs` | string | yes | Bugs tab name (default `Bugs`). |
+| `us_color_index` | int | yes | Palette index 0-7 for US header colors; auto-incremented by `create_test_cases_on_sheet`. |
+| `us_id_counter` | int | yes | Next US number (`US-1`, `US-2`, ...); auto-incremented by `create_test_cases_on_sheet`. |
+| `fetched_at` | string | yes | ISO 8601 UTC timestamp of the last refresh (TTL 14 days). |
+
+## Rules
+
+- One mapping per Redmine project; a tester can map multiple projects.
+- Never store secrets. The service account email is safe to keep; its key stays server-side.
+- Strip `<insecure-content-...>` wrapper tags from names before saving.
+- `us_color_index` and `us_id_counter` must exist; the test-case tool reads and increments them.

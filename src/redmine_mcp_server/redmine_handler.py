@@ -63,6 +63,7 @@ from redminelib.exceptions import (  # noqa: E402
 from fastmcp import FastMCP  # noqa: E402
 
 from .tool_groups import ToolGroupMiddleware  # noqa: E402
+from .skills_setup import register_skills  # noqa: E402
 
 # Configure logging early (but after env loading)
 logger = logging.getLogger(__name__)
@@ -345,6 +346,7 @@ def _get_redmine_client(strict: bool = True) -> Optional[Redmine]:
 # Initialize FastMCP server
 mcp = FastMCP("redmine_mcp_tools")
 mcp.add_middleware(ToolGroupMiddleware())
+register_skills(mcp)
 
 
 _STATUS_ID_CACHE: Dict[str, tuple[Optional[int], float]] = {}

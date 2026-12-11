@@ -1,6 +1,7 @@
 ---
 name: boss-project-oversight
-description: Use when the boss (a manager, in Vietnamese or English) asks about an employee's work — "cho tôi danh sách nhân viên", "xem A đang làm gì", "A có kịp tiến độ không", weekly performance, OR generic invocations like "thực hiện skill này giúp tôi đi" / "chạy skill boss-project-oversight". Runs a 3-step flow: (1) list_personnel + interactive personnel picker (picker-template.html) so the boss picks one person — NEVER ask "xem ai?" without rendering the list, (2) calendar week-picker (week-picker-template.html) for one Mon–Sun week, (3) interactive HTML widget from backend widget_data (widget-template.html). ONE person + ONE week per run — team views declined. Per-person oversight only, not daily personal reports, planning, or QA.
+description: >-
+  Use when the boss (a manager, in Vietnamese or English) asks about an employee's work — "cho tôi danh sách nhân viên", "xem A đang làm gì", "A có kịp tiến độ không", weekly performance, OR generic invocations like "thực hiện skill này giúp tôi đi" / "chạy skill boss-project-oversight". Runs a 3-step flow: (1) list_personnel + interactive personnel picker (picker-template.html) so the boss picks one person — NEVER ask "xem ai?" without rendering the list, (2) calendar week-picker (week-picker-template.html) for one Mon–Sun week, (3) interactive HTML widget from backend widget_data (widget-template.html). ONE person + ONE week per run — team views declined. Per-person oversight only, not daily personal reports, planning, or QA.
 ---
 
 # Boss Project Oversight

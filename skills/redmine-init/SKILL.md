@@ -9,6 +9,11 @@ Creates/refreshes a `.redmine` JSON cache mapping the repo to a Redmine project 
 
 ---
 
+**Supporting files**
+
+- [`google-sheets-schema.md`](./google-sheets-schema.md) - exact `.google-sheets` schema and field rules (testers).
+- [`member-rules-catalog.md`](./member-rules-catalog.md) - member working-rules catalog (leaders).
+
 ## 1. Core principles
 
 - **Memory access (CRITICAL)**:
@@ -137,7 +142,7 @@ The MCP server authenticates with this service account. Users create their own G
 
    c. **Save mapping**: append `{redmine_project_id, redmine_project_name, spreadsheet_id, spreadsheet_url, sheets, us_color_index: 0, us_id_counter: 1}` to the local `projects` array being built (don't write to disk yet — written in step 4 below). Also set `.redmine.project = {id, name, identifier}` to the first project user picked (singular field is now written).
 
-4. **Write `.google-sheets`**: call `set_user_memory(key=".google-sheets", value=<data>)` to store in server-side memory. Exact schema in section 5.
+4. **Write `.google-sheets`**: call `set_user_memory(key=".google-sheets", value=<data>)` to store in server-side memory. Exact schema: [`google-sheets-schema.md`](./google-sheets-schema.md) (summary in section 5).
 
 5. **Verify**: read back via `get_user_memory(key=".google-sheets")` → confirm valid mapping.
 
@@ -259,40 +264,11 @@ For testers, `.redmine` also stores a `project_contexts` dict keyed by `project_
 
 ## 5. `.google-sheets` schema
 
-> **Testers only**: service account `redmine-mcp-sheets@robotic-jet-430316-k5.iam.gserviceaccount.com`
+Testers only. Service account: `redmine-mcp-sheets@robotic-jet-430316-k5.iam.gserviceaccount.com`.
 
-```json
-{
-  "projects": [
-    {
-      "redmine_project_id": 12,
-      "redmine_project_name": "Example Project",
-      "spreadsheet_id": "abc123XYZ",
-      "spreadsheet_url": "https://docs.google.com/spreadsheets/d/abc123XYZ",
-      "sheets": {
-        "testcases": "TestCases",
-        "bugs": "Bugs"
-      },
-      "us_color_index": 0,
-      "us_id_counter": 1,
-      "fetched_at": "2026-08-29T00:00:00Z"
-    }
-  ]
-}
-```
+Exact JSON shape and field rules: [`google-sheets-schema.md`](./google-sheets-schema.md).
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `projects` | array | List of project-to-spreadsheet mappings |
-| `redmine_project_id` | int | Redmine project ID |
-| `redmine_project_name` | string | Redmine project name |
-| `spreadsheet_id` | string | Google Spreadsheet ID |
-| `spreadsheet_url` | string | Full spreadsheet URL |
-| `sheets.testcases` | string | TestCases sheet tab name |
-| `sheets.bugs` | string | Bugs sheet tab name |
-| `us_color_index` | int | Current palette index (0-7) for US section header colors. Auto-incremented by `create_test_cases_on_sheet` tool. |
-| `us_id_counter` | int | Next US ID number (e.g. 1 → US-1, 2 → US-2). Auto-incremented by `create_test_cases_on_sheet` tool. |
-| `fetched_at` | string | ISO 8601 UTC timestamp of last refresh |
+Required per project: `redmine_project_id`, `redmine_project_name`, `spreadsheet_id`, `spreadsheet_url`, `sheets.testcases`, `sheets.bugs`, `us_color_index`, `us_id_counter`. Root: `fetched_at` (ISO 8601 UTC).
 
 ---
 

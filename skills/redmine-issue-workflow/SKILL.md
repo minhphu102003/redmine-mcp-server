@@ -1,6 +1,6 @@
 ---
 name: redmine-issue-workflow
-description: Use when creating or updating a Redmine issue (also triggers on Vietnamese: "tạo issue/task trên Redmine", "tạo task", "create issue", "cập nhật issue", "update issue", "đọc commit rồi update issue", "tạo issue từ code"). Covers gathering project context, verifying IDs against live data, mapping commit authors to Redmine members via `.redmine` `user_mappings`, applying the [Module] [Role] naming rule, choosing tracker by change type (Bug for fixes, Feature otherwise), checking for duplicates before creating, filling the standard English description template, and updating existing issues by comparing code context with current issue fields. Use ONLY for Redmine issue creation/update, not for general Redmine queries or wiki work.
+description: Use when creating or updating a Redmine issue (also triggers on Vietnamese "tạo issue/task trên Redmine", "tạo task", "create issue", "cập nhật issue", "update issue", "đọc commit rồi update issue", "tạo issue từ code"). Covers gathering project context, verifying IDs against live data, mapping commit authors to Redmine members via `.redmine` `user_mappings`, applying the [Module] [Role] naming rule, choosing tracker by change type (Bug for fixes, Feature otherwise), checking for duplicates before creating, filling the standard English description template, and updating existing issues by comparing code context with current issue fields. Use ONLY for Redmine issue creation/update, not for general Redmine queries or wiki work.
 ---
 
 # Redmine Issue Workflow

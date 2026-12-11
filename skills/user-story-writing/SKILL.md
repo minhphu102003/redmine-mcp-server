@@ -1,6 +1,7 @@
 ---
 name: user-story-writing
-description: Use when user wants to write or refine a user story: viet US, hoan thien US, US thieu gi, chuan hoa US. Interviews to fill US template, hands off to testcase-generation. NOT for test cases or bugs.
+description: >-
+  Use when user wants to write or refine a user story: viet US, hoan thien US, US thieu gi, chuan hoa US. Interviews to fill US template, hands off to testcase-generation. NOT for test cases or bugs.
 ---
 
 # User Story Writing

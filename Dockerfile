@@ -48,6 +48,7 @@ WORKDIR /app
 
 # Copy application code
 COPY --chown=appuser:appuser src/ ./src/
+COPY --chown=appuser:appuser skills/ ./skills/
 COPY --chown=appuser:appuser README.md ./
 
 # Create directories for logs and data
