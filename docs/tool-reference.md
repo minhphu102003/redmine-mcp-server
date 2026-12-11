@@ -221,6 +221,83 @@ Lists all accessible projects in the Redmine instance.
 
 ---
 
+### `create_redmine_project`
+
+Creates a new Redmine project. The credential needs the `add_project`
+permission (Redmine administrators always have it) and the identifier must be
+unique.
+
+**Parameters:**
+- `name` (string, required): Display name of the project
+- `identifier` (string, required): Unique URL slug (lowercase letters, digits,
+  `-` and `_`; not digits-only, not the reserved word `new`)
+- `description` (string, optional): Description (Textile/Wiki markup)
+- `homepage` (string, optional): Homepage URL
+- `is_public` (boolean, optional, default `true`): Visible to non-members
+- `parent_id` (integer, optional): Parent project ID for nesting
+- `inherit_members` (boolean, optional, default `false`): Inherit parent members
+- `enabled_module_names` (list of strings, optional): `issue_tracking`,
+  `time_tracking`, `news`, `documents`, `files`, `wiki`, `repository`,
+  `boards`, `calendar`, `gantt`
+- `tracker_ids` (list of integers, optional): Trackers to enable
+- `custom_field_values` (object, optional): Project custom field values by ID,
+  e.g. `{"3": "Internal"}`
+
+**Returns:** The created project (`id`, `name`, `identifier`, `description`,
+`homepage`, `is_public`, `status`, `parent`, `created_on`)
+
+**Example:**
+```python
+project = await create_redmine_project(
+    name="CSE Portal",
+    identifier="cse-portal",
+    enabled_module_names=["issue_tracking", "time_tracking", "wiki"],
+)
+```
+
+---
+
+### `list_redmine_roles`
+
+Lists the roles that can be granted to project members, with their IDs. Call it
+before `add_redmine_project_members` when you need valid role names.
+
+**Parameters:** None
+
+**Returns:** List of `{id, name, builtin}` dictionaries
+
+---
+
+### `add_redmine_project_members`
+
+Adds members to a project and assigns their roles. Each member resolves a user
+or group by numeric ID, name or login; role names are matched
+case-insensitively against the live role list. Members that fail (already a
+member, unknown role name, ambiguous name) are reported individually, so a
+partially successful batch still shows what worked.
+
+**Parameters:**
+- `project_id` (integer or string, required): Project ID or identifier
+- `members` (list of objects, required): Each item takes `user` (ID, name or
+  login; a group ID also works) or `user_id`, plus `role_names` (list of
+  strings) or `role_ids` (list of integers)
+
+**Returns:** Dict with `project_id`, `added`, `failed`, and a `summary` count
+
+**Example:**
+```python
+result = await add_redmine_project_members(
+    project_id="cse-portal",
+    members=[{"user": "jane.doe", "role_names": ["Developer"]}],
+)
+```
+
+**Note:** non-admin callers cannot grant the Manager or Manager Assistant
+roles to users outside the configured approved sets; those members come back in
+`failed` with an explanatory error.
+
+---
+
 ### `get_project_issue_context`
 
 Complete issue-creation context for a project in one call: trackers, issue
@@ -235,19 +312,24 @@ separate `list_project_trackers`, `list_project_issue_categories`,
 - `project_id` (integer or string, required): Project ID (numeric) or identifier (string)
 - `tracker_id` (integer or string, optional): Restrict custom fields to those applicable to the given tracker
 
-**Returns:** Dict with `project`, `tracker_id`, `trackers`, `categories`,
-`members`, `versions`, `statuses`, `priorities`, `custom_fields`, and
-`required_custom_fields` sections. `statuses` lists all issue statuses defined
-in Redmine (`id`, `name`, `is_closed`); `priorities` lists all issue priorities
-(`id`, `name`). Each section is fetched concurrently; a failed section returns
-its own error dict without failing the others.
+**Returns:** Dict with `project`, `current_user`, `tracker_id`, `trackers`,
+`categories`, `members`, `versions`, `statuses`, `priorities`, `custom_fields`,
+and `required_custom_fields` sections. `current_user` reports the caller's
+`id`, `login`, `name`, `admin` flag and `project_roles`, so an agent can reason
+about permissions before creating or updating; `trackers` entries include
+`can_add_issues` / `can_edit_issues` when Redmine reports them. `statuses` lists
+all issue statuses defined in Redmine (`id`, `name`, `is_closed`);
+`priorities` lists all issue priorities (`id`, `name`). Each section is fetched
+concurrently; a failed section returns its own error dict without failing the
+others.
 
 **Example:**
 ```python
 context = await get_project_issue_context(project_id="my-project")
-# context["project"]["id"], context["trackers"], context["categories"],
-# context["members"], context["versions"], context["statuses"],
-# context["priorities"], context["custom_fields"]
+# context["project"]["id"], context["current_user"]["project_roles"],
+# context["trackers"], context["categories"], context["members"],
+# context["versions"], context["statuses"], context["priorities"],
+# context["custom_fields"]
 ```
 
 ---

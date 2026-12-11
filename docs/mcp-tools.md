@@ -11,11 +11,32 @@ and HTTP route currently exposed by the `redmine-mcp-server`.
 
 | Kind | Count |
 |---|---|
-| MCP tools (`@mcp.tool()`) | 39 |
+| MCP tools (`@mcp.tool()`) | 42 |
 | MCP resources (`@mcp.resource()`) | 4 |
 | Custom HTTP routes (`@mcp.custom_route()`) | 1 |
 
-## Quick reference (all 39 tools)
+## Tool groups (per-connection filtering)
+
+`tools/list` only returns the default groups so the initial payload stays
+small. A client can opt into the heavier groups by sending a comma-separated
+`X-MCP-Tools` header (values are additive):
+
+| Group | Default | Tools |
+|---|---|---|
+| `issues` | on | issue CRUD, relations, status helpers |
+| `projects` | on | project/role/member listing and creation, issue context |
+| `time` | on | time-entry tools |
+| `search` | on | global Redmine search |
+| `wiki` | off | wiki page tools (also gated by `REDMINE_MCP_DISABLE_WIKI_TOOLS`) |
+| `personnel` | off | personnel listing and work summary |
+| `sheets` | off | Google Sheets tools |
+| `memory` | off | server-side user memory tools |
+
+Without the header 22 tools are exposed; `X-MCP-Tools: wiki,personnel,sheets,memory`
+exposes all 42. Calling a tool that is not in the enabled groups returns an
+error, and unknown group names are ignored with a warning.
+
+## Quick reference (all 42 tools)
 
 | Tool | Category | Description |
 |---|---|---|
@@ -30,6 +51,9 @@ and HTTP route currently exposed by the `redmine-mcp-server`.
 | [`list_redmine_issue_statuses`](#list_redmine_issue_statuses) | Issues | List all issue statuses defined in Redmine |
 | [`get_redmine_issue_allowed_statuses`](#get_redmine_issue_allowed_statuses) | Issues | Get allowed status transitions for a specific issue |
 | [`list_redmine_projects`](#list_redmine_projects) | Projects | List all accessible projects |
+| [`create_redmine_project`](#create_redmine_project) | Projects | Create a new project (admin / add_project permission) |
+| [`list_redmine_roles`](#list_redmine_roles) | Projects | List roles available for project members |
+| [`add_redmine_project_members`](#add_redmine_project_members) | Projects | Add members and assign their roles |
 | [`get_project_issue_context`](#get_project_issue_context) | Consolidated | Complete issue-creation context for a project (replaces 5 project lookups) |
 | [`manage_time_entries`](#manage_time_entries) | Consolidated | Unified time-entry tool (list/create/update/delete/activities) |
 | [`list_time_entries`](#list_time_entries) | Time entries | List time entries with filters and pagination |
@@ -352,6 +376,46 @@ Lists all accessible projects in Redmine.
 **Parameters:** None
 
 **Returns:** `List[Dict]` with `id`, `name`, `identifier`, `description`.
+
+---
+
+### `create_redmine_project`
+
+Creates a project. Needs the `add_project` permission; the identifier must be
+unique.
+
+**Parameters:**
+- `name` (str, required), `identifier` (str, required)
+- `description`, `homepage` (str), `is_public` (bool, default `true`)
+- `parent_id` (int), `inherit_members` (bool, default `false`)
+- `enabled_module_names` (`List[str]`), `tracker_ids` (`List[int]`)
+- `custom_field_values` (`Dict[str, Any]`) keyed by custom field ID
+
+**Returns:** `Dict` with `id`, `name`, `identifier`, `description`, `homepage`,
+`is_public`, `status`, `parent`, `created_on`.
+
+---
+
+### `list_redmine_roles`
+
+Lists the roles that can be granted to project members.
+
+**Parameters:** None
+
+**Returns:** `List[Dict]` with `id`, `name`, `builtin`.
+
+---
+
+### `add_redmine_project_members`
+
+Adds members to a project with the given roles.
+
+**Parameters:**
+- `project_id` (str/int, required): project ID or identifier
+- `members` (`List[Dict]`, required): `{"user": <id|name|login>, "role_names":
+  ["Developer"]}`, or `user_id` / `role_ids`
+
+**Returns:** `Dict` with `project_id`, `added`, `failed`, `summary`.
 
 ---
 
