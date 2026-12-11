@@ -1220,7 +1220,7 @@ async def reopen_bug_impl(
         redmine_updated = False
         client = get_client()
         try:
-            issue = client.issue.get(redmine_id)
+            issue = client.issue.get(redmine_id, include="allowed_statuses")
 
             # Find "In Progress" status ID
             statuses = client.issue_status.all()
@@ -1229,6 +1229,35 @@ async def reopen_bug_impl(
                 if status.name == "In Progress":
                     target_status_id = status.id
                     break
+
+            current_status = getattr(issue, "status", None)
+            current_status_id = getattr(current_status, "id", None)
+            allowed_statuses = getattr(issue, "allowed_statuses", None) or []
+            allowed_ids = {
+                getattr(st, "id", None)
+                for st in allowed_statuses
+                if getattr(st, "id", None) is not None
+            }
+            if (
+                target_status_id is not None
+                and target_status_id != current_status_id
+                and target_status_id not in allowed_ids
+            ):
+                return {
+                    "error": (
+                        f"Status transition to 'In Progress' (id={target_status_id}) "
+                        f"is not allowed for issue #{redmine_id} by Redmine workflow / your role."
+                    ),
+                    "redmine_issue_id": redmine_id,
+                    "current_status": getattr(current_status, "name", None),
+                    "allowed_statuses": [
+                        {
+                            "id": getattr(st, "id", None),
+                            "name": getattr(st, "name", ""),
+                        }
+                        for st in allowed_statuses
+                    ],
+                }
 
             if target_status_id:
                 issue.status_id = target_status_id

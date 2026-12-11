@@ -1256,7 +1256,7 @@ async def create_redmine_issue(
         Field(
             description=(
                 "Issue type: 1 (Bug), 2 (Feature), 3 (Support), 4 (Common), 5"
-                " (Testing Task)."
+                " (Task - Dev/Designer), 6 (Testing Task - QA/Tester)."
             )
         ),
     ],
@@ -1415,7 +1415,7 @@ async def create_redmine_issue_with_subtasks(
         Field(
             description=(
                 "Issue type of the parent issue: 1 (Bug), 2 (Feature), 3 (Support),"
-                " 4 (Common), 5 (Testing Task)."
+                " 4 (Common), 5 (Task - Dev/Designer), 6 (Testing Task - QA/Tester)."
             )
         ),
     ],

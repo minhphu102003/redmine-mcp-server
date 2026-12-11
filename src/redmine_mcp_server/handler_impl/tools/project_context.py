@@ -89,6 +89,42 @@ async def get_project_issue_context_impl(
 
         project = await asyncio.to_thread(client.project.get, project_id)
 
+        async def _get_current_user_context() -> Optional[Dict[str, Any]]:
+            try:
+                user_obj = await asyncio.to_thread(
+                    client.user.get, "current", include="memberships"
+                )
+            except Exception:
+                return None
+
+            pid_val = getattr(project, "id", None)
+            proj_roles: List[Dict[str, Any]] = []
+            for m in getattr(user_obj, "memberships", None) or []:
+                m_proj = getattr(m, "project", None)
+                if getattr(m_proj, "id", None) == pid_val:
+                    for r in getattr(m, "roles", None) or []:
+                        proj_roles.append(
+                            {
+                                "id": getattr(r, "id", None),
+                                "name": getattr(r, "name", ""),
+                            }
+                        )
+            full_name = " ".join(
+                p
+                for p in (
+                    str(getattr(user_obj, "firstname", "") or "").strip(),
+                    str(getattr(user_obj, "lastname", "") or "").strip(),
+                )
+                if p
+            )
+            return {
+                "id": getattr(user_obj, "id", None),
+                "login": getattr(user_obj, "login", None),
+                "name": full_name or getattr(user_obj, "name", ""),
+                "admin": bool(getattr(user_obj, "admin", False)),
+                "project_roles": proj_roles,
+            }
+
         (
             trackers,
             categories,
@@ -97,6 +133,7 @@ async def get_project_issue_context_impl(
             custom_fields,
             statuses,
             priorities,
+            current_user_ctx,
         ) = await asyncio.gather(
             list_project_trackers_impl(
                 project_id,
@@ -145,6 +182,7 @@ async def get_project_issue_context_impl(
                 wrap_content=wrap_content,
                 handle_error=handle_error,
             ),
+            _get_current_user_context(),
         )
 
         required_custom_fields = [
@@ -155,6 +193,7 @@ async def get_project_issue_context_impl(
 
         return {
             "project": _serialize_project(project, wrap_content),
+            "current_user": current_user_ctx,
             "tracker_id": tracker_id,
             "trackers": trackers,
             "categories": categories,

@@ -13,12 +13,17 @@ def _serialize_project_trackers(project: Any) -> List[Dict[str, Any]]:
     """Serialize project trackers into a stable list."""
     trackers: List[Dict[str, Any]] = []
     for tracker in getattr(project, "trackers", None) or []:
-        trackers.append(
-            {
-                "id": getattr(tracker, "id", None),
-                "name": getattr(tracker, "name", ""),
-            }
-        )
+        entry: Dict[str, Any] = {
+            "id": getattr(tracker, "id", None),
+            "name": getattr(tracker, "name", ""),
+        }
+        can_add = getattr(tracker, "can_add_issues", None)
+        if can_add is not None:
+            entry["can_add_issues"] = bool(can_add)
+        can_edit = getattr(tracker, "can_edit_issues", None)
+        if can_edit is not None:
+            entry["can_edit_issues"] = bool(can_edit)
+        trackers.append(entry)
     return trackers
 
 
@@ -47,7 +52,7 @@ async def build_issue_contract_payload(
         project = await asyncio.to_thread(
             get_client().project.get,
             project_id,
-            include="issue_custom_fields",
+            include="issue_custom_fields,trackers",
         )
         project_custom_fields = getattr(project, "issue_custom_fields", None) or []
         custom_fields: List[Dict[str, Any]] = []

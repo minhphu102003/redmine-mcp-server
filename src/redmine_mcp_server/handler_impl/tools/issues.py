@@ -567,9 +567,52 @@ async def create_redmine_issue_impl(
     tracker_id = issue_fields.get("tracker_id")
     if tracker_id is not None:
         try:
-            tracker_name = await resolve_tracker_name(project_id, tracker_id)
-        except Exception:
-            tracker_name = None
+            parsed_tid = int(tracker_id)
+        except (TypeError, ValueError):
+            parsed_tid = None
+        if parsed_tid is not None:
+            try:
+                client = get_client()
+                project_obj = await asyncio.to_thread(
+                    client.project.get, project_id, include="trackers"
+                )
+                project_trackers = getattr(project_obj, "trackers", None) or []
+                matched_tracker = next(
+                    (
+                        tr
+                        for tr in project_trackers
+                        if getattr(tr, "id", None) == parsed_tid
+                    ),
+                    None,
+                )
+                if matched_tracker is not None:
+                    tracker_name = str(getattr(matched_tracker, "name", "") or "") or None
+                    if getattr(matched_tracker, "can_add_issues", None) is False:
+                        allowed_list = [
+                            {
+                                "id": getattr(tr, "id", None),
+                                "name": getattr(tr, "name", ""),
+                            }
+                            for tr in project_trackers
+                            if getattr(tr, "can_add_issues", None) is not False
+                        ]
+                        return {
+                            "error": (
+                                f"Your role in project {project_id} is not allowed to "
+                                f"create issues with tracker '{matched_tracker.name}' "
+                                f"(id={parsed_tid})."
+                            ),
+                            "project_id": project_id,
+                            "requested_tracker_id": parsed_tid,
+                            "allowed_trackers": allowed_list,
+                        }
+            except Exception:
+                tracker_name = None
+        if tracker_name is None:
+            try:
+                tracker_name = await resolve_tracker_name(project_id, tracker_id)
+            except Exception:
+                tracker_name = None
 
     template_error = validate_issue_template(description, tracker_name)
     if template_error is not None:
@@ -694,6 +737,47 @@ async def update_redmine_issue_impl(
     try:
         update_fields = map_named_custom_fields_for_update(issue_id, update_fields)
         client = get_client()
+        if "status_id" in update_fields and update_fields["status_id"] is not None:
+            try:
+                req_status_id = int(update_fields["status_id"])
+            except (TypeError, ValueError):
+                return {"error": f"Invalid status_id '{update_fields['status_id']}'."}
+
+            current_issue = await asyncio.to_thread(
+                client.issue.get, issue_id, include="allowed_statuses"
+            )
+            current_status = getattr(current_issue, "status", None)
+            current_status_id = getattr(current_status, "id", None)
+            raw_allowed = getattr(current_issue, "allowed_statuses", None) or []
+            allowed_ids = {
+                getattr(st, "id", None) for st in raw_allowed if getattr(st, "id", None) is not None
+            }
+            if req_status_id != current_status_id and req_status_id not in allowed_ids:
+                return {
+                    "error": (
+                        f"Status transition to status_id={req_status_id} is not allowed "
+                        f"for issue #{issue_id} by Redmine workflow / your role."
+                    ),
+                    "issue_id": issue_id,
+                    "current_status": (
+                        {
+                            "id": current_status_id,
+                            "name": getattr(current_status, "name", ""),
+                        }
+                        if current_status is not None
+                        else None
+                    ),
+                    "requested_status_id": req_status_id,
+                    "allowed_statuses": [
+                        {
+                            "id": getattr(st, "id", None),
+                            "name": getattr(st, "name", ""),
+                            "is_closed": bool(getattr(st, "is_closed", False)),
+                        }
+                        for st in raw_allowed
+                    ],
+                }
+
         if update_fields:
             await asyncio.to_thread(client.issue.update, issue_id, **update_fields)
         updated_issue = await asyncio.to_thread(client.issue.get, issue_id)

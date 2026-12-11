@@ -184,6 +184,12 @@ async def _resolve_project_member_user(
     return getattr(active[0], "id", None), None
 
 
+_APPROVED_MANAGER_USER_IDS = {12, 17, 19}
+_APPROVED_MANAGER_ASSISTANT_USER_IDS = {13}
+_MANAGER_ROLE_ID = 3
+_MANAGER_ASSISTANT_ROLE_ID = 7
+
+
 async def add_redmine_project_members_impl(
     project_id: Union[str, int],
     members: List[Dict[str, Any]],
@@ -217,6 +223,13 @@ async def add_redmine_project_members_impl(
                 {"resource_type": "project", "resource_id": project_id},
             )
 
+        is_admin = False
+        try:
+            current_user = await asyncio.to_thread(client.user.get, "current")
+            is_admin = bool(getattr(current_user, "admin", False))
+        except Exception:
+            is_admin = False
+
         needs_role_lookup = any(member.get("role_names") for member in members)
         roles_by_name: Dict[str, int] = {}
         if needs_role_lookup:
@@ -238,7 +251,7 @@ async def add_redmine_project_members_impl(
                 failed.append({**member, "error": user_error})
                 continue
 
-            role_ids: List[int] = list(member.get("role_ids") or [])
+            role_ids: List[int] = [int(r) for r in (member.get("role_ids") or [])]
             unknown_roles: List[str] = []
             for role_name in member.get("role_names") or []:
                 resolved = roles_by_name.get(str(role_name).strip().lower())
@@ -268,6 +281,36 @@ async def add_redmine_project_members_impl(
                     }
                 )
                 continue
+
+            if not is_admin:
+                if (
+                    _MANAGER_ROLE_ID in role_ids
+                    and user_id not in _APPROVED_MANAGER_USER_IDS
+                ):
+                    failed.append(
+                        {
+                            "user_id": user_id,
+                            "error": (
+                                "Non-admin users cannot assign role 'Manager' "
+                                "to users outside approved PMs."
+                            ),
+                        }
+                    )
+                    continue
+                if (
+                    _MANAGER_ASSISTANT_ROLE_ID in role_ids
+                    and user_id not in _APPROVED_MANAGER_ASSISTANT_USER_IDS
+                ):
+                    failed.append(
+                        {
+                            "user_id": user_id,
+                            "error": (
+                                "Non-admin users cannot assign role 'Manager Assistant' "
+                                "to this user."
+                            ),
+                        }
+                    )
+                    continue
 
             try:
                 membership = await asyncio.to_thread(
@@ -463,13 +506,20 @@ async def list_project_trackers_impl(
             client.project.get, project_id, include="trackers"
         )
         trackers = getattr(project, "trackers", None) or []
-        return [
-            {
+        serialized_trackers: List[Dict[str, Any]] = []
+        for tracker in trackers:
+            entry: Dict[str, Any] = {
                 "id": getattr(tracker, "id", None),
                 "name": wrap_content(getattr(tracker, "name", "")),
             }
-            for tracker in trackers
-        ]
+            can_add = getattr(tracker, "can_add_issues", None)
+            if can_add is not None:
+                entry["can_add_issues"] = bool(can_add)
+            can_edit = getattr(tracker, "can_edit_issues", None)
+            if can_edit is not None:
+                entry["can_edit_issues"] = bool(can_edit)
+            serialized_trackers.append(entry)
+        return serialized_trackers
     except Exception as e:
         return [
             handle_error(
