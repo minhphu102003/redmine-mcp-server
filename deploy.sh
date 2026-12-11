@@ -10,7 +10,7 @@ echo "========================================"
 
 # Configuration
 CONTAINER_NAME="redmine-mcp-server"
-IMAGE_NAME="redmine-mcp"
+IMAGE_NAME="tobitobi123/redmine-mcp"
 NETWORK_NAME="redmine-mcp-network"
 
 # Function to check if Docker is running

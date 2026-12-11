@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image: tobitobi123/redmine-mcp:latest
     container_name: redmine-mcp-server
     user: "1000:1000"
     init: true

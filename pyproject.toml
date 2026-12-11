@@ -1,6 +1,6 @@
 [project]
 name = "redmine-mcp-server"
-version = "1.1.0"
+version = "2.0.0"
 description = "Turn Redmine into an AI coworker: MCP server plus ready-made agent skills for managers, developers and testers. Works with Claude Desktop, Codex, VS Code and any MCP client."
 readme = "README.md"
 license = {text = "MIT"}

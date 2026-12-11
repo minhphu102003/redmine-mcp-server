@@ -6,6 +6,53 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-11
+
+### Changed (BREAKING)
+- **Stateless-only transport**: the server now serves a single stateless
+  Streamable HTTP endpoint on `/mcp` (protocol 2026-07-28). Each request is
+  self-contained — no `Mcp-Session-Id`, no server-side session, so any replica or
+  spun-down serverless instance can serve it. The legacy HTTP+SSE mount (`/sse`)
+  and the `--transport stdio` hybrid mode are **removed**; `--transport` only
+  accepts `http`. Clients must use Streamable HTTP (use `mcp-remote` if they only
+  speak stdio). `server.json` now advertises a `streamable-http` package transport
+- **FastMCP 4.2** (was `>=3.0,<4`) and **Python 3.11+** (was 3.10); CI and the
+  publish matrix dropped 3.10
+- **`subscriptions/listen` disabled** at import time: a stateless deployment must
+  not hold long-lived streams open
+
+### Added
+- **Project tools**: `create_redmine_project` (modules, trackers, parent, custom
+  fields, visibility), `list_redmine_roles` (role ids/names), and
+  `add_redmine_project_members` (resolve user/group by id, name or login; assign
+  roles by name or id; per-member failure reporting)
+- **Per-connection tool groups** via the `X-MCP-Tools` header (`tool_groups.py`):
+  the default groups expose 22 tools; `wiki`, `personnel`, `sheets` and `memory`
+  are opt-in, for 42 in total. `tools/call` outside the enabled groups is rejected
+- **Skills over MCP (SEP-2640)**: `skills_setup.py` serves every folder in
+  `skills/` (11 skills) as `skill://<name>/<file>` resources with a tolerant
+  scanner; `REDMINE_SKILLS_DIR` and `REDMINE_SKILLS_RELOAD` control the source.
+  opencode v2 lists them when `"experimental": { "mcp_skills": true }` is set,
+  namespaced per server (`redmine:<skill>`)
+- **`scripts/verify_skills.py`**: end-to-end check of skills, resources and tool
+  count over Streamable HTTP
+- **Workflow guards**: `update_redmine_issue` and `reopen_bug` validate status
+  transitions against Redmine's live `allowed_statuses` and return the allowed
+  list on refusal; `create_redmine_issue` refuses trackers the caller's role
+  cannot add (`can_add_issues`)
+- **`current_user` in `get_project_issue_context`**: id, login, name, admin flag
+  and the caller's roles in that project, so agents can reason about permissions
+- **Public URL for user-facing links**: `X-Redmine-Public-URL` (dynamic mode) →
+  `REDMINE_PUBLIC_URL` → client URL, so issue links do not leak an internal host
+  (`http://redmine:3000`)
+- **Docker**: image published as `tobitobi123/redmine-mcp`; the build copies
+  `skills/` into `/app/skills` so skills over MCP work out of the box
+
+### Fixed
+- Three skills (`boss-project-oversight`, `status-sync`, `user-story-writing`)
+  used unquoted YAML descriptions containing `: ` and were rejected by the skills
+  scanner; they now use `>-` block scalars
+
 ## [Unreleased]
 ### Added
 - **Personnel & performance tools (boss oversight, read-only)**: `list_personnel` (unique project members across projects with projects+roles, group memberships skipped, per-project errors kept — boss step 1: pick a person) and `get_person_work_summary` (one person's day or Mon–Sun week performance grouped by project: hours logged, issues touched/closed in the window, current backlog with fixed overdue rule `open status + due_date < today`, plus an `evidence` block with filters/query time/totals for Redmine-UI cross-checks — boss step 3; the agent renders the UI). Person resolution uses the admin `/users.json` API (ambiguous names return candidates, never guessed). Tool count 37 → 39
