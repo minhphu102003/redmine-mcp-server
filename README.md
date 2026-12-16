@@ -130,6 +130,9 @@ Install just this one skill (global, auto-loaded by OpenCode) with:
 ```powershell
 irm https://raw.githubusercontent.com/minhphu102003/redmine-mcp-server/develop/scripts/install-skill-bug-from-screenshot.ps1 | iex
 ```
+
+Full tester walkthrough (Desktop, credentials, tracker choice, troubleshooting):
+[docs/bug-from-screenshot-desktop.md](./docs/bug-from-screenshot-desktop.md).
 | [`status-sync`](./skills/status-sync/README.md) | 🧪 Tester | *"are devs done fixing?"* → sheet statuses synced from Redmine |
 | [`reopen-bug`](./skills/reopen-bug/README.md) | 🧪 Tester | *"reopen BUG-001"* → issue reopened via allowed workflow, sheet updated |
 
@@ -232,7 +235,8 @@ Set with `REDMINE_AUTH_MODE=legacy|oauth|dynamic`. Public deployments: prefer `o
 - [Skills over MCP](./docs/mcp-skills.md) — serve the agent skills through the server (SEP-2640)
 - [Tool Reference](./docs/tool-reference.md) — detailed parameter reference
 - [Docker & VPS deployment](./docs/docker-deployment.md) — local Docker, Docker Hub image, hardened VPS + HTTPS setup
-- [Claude Desktop setup](./docs/claude-desktop-setup.md) — MCP + skills on Claude Desktop
+- [Claude Desktop setup](./docs/claude-desktop-setup.md) - MCP + skills on Claude Desktop
+- [Bug from screenshot on Desktop](./docs/bug-from-screenshot-desktop.md) - testers: attach a screenshot → Redmine issue with the image attached and embedded
 - [OAuth Setup](./docs/oauth-setup.md) — per-user OAuth2 (Redmine 6.1+)
 - [Troubleshooting](./docs/troubleshooting.md) — common issues
 - [Tool-call logging](./docs/tool-call-logging.md) — per-tool e2e trace (params, output, errors) via `docker logs`
