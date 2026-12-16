@@ -40,6 +40,9 @@ work, the local shell for the one upload step). The bundled
    assignee with the user before writing anything to Redmine.
 3. **Live data first**: project trackers/priorities/statuses/members come from
    the live project context — never hardcode IDs (tracker "Bug" included).
+   A `can_add_issues: false` on Bug / Enhancement / Testing Task from a **dev
+   key is normal** (dev accounts usually cannot create QA trackers), so never
+   treat it as an error — ask the tester which tracker to use.
 4. **Never expose credentials**: the Redmine API key must never appear in chat,
    tool-call text, logs, or the issue. The upload helper reads it from the
    environment / local MCP config internally and prints only the upload token.
@@ -214,7 +217,7 @@ defaults):
 | `project_id` | confirmed project |
 | `subject` | `[<module>] [BUG] <title>` |
 | `description` | Step 3 template (with `## Screenshot` embed) |
-| `tracker_id` | **Bug when the live project context says you may add it** (`can_add_issues: true`). If Bug is not addable, do not fail silently and do not force it: see the tracker gate below. |
+| `tracker_id` | **Chosen by the tester** from the live-addable candidates (Bug / Enhancement / Testing Task, resolved per Tracker gate below) — never hardcoded, never defaulted silently |
 | `priority_id` | from the High/Medium/Low choice, mapped live |
 | `status_id` | the "New" status id from live data |
 | `assigned_to_id` | live member id — only when the user confirmed an assignee; otherwise ask (the parameter is required, so confirm rather than guess) |
@@ -229,21 +232,36 @@ If the tool rejects the call because a required custom field is missing, fetch
 project context with that `tracker_id` and ask the user for the value — do not
 retry blindly.
 
-### Tracker gate (check before drafting)
+### Tracker gate (always ask — never assume)
 
 Read `can_add_issues` for every tracker in the live project context. This is
-real per-user data, not a formality: a developer role can be allowed to add
-`Task`/`Feature`/`Common` but **not** `Bug`, and a user with no issue permission
-sees `false` everywhere.
+real per-user data: a **dev key typically cannot add Bug / Enhancement /
+Testing Task** (that is expected, not a bug), while a **tester account usually
+can**. Never carry an assumption across accounts.
 
-| Live result for **Bug** | What to do |
+1. Build the candidate list = trackers that are `can_add_issues: true`.
+2. From that list, keep the tester-typical three, in this order:
+   **Bug → Enhancement → Testing Task**.
+   - `Bug` — a defect: the behaviour is wrong.
+   - `Enhancement` — a UI/UX or product improvement, not a defect.
+   - `Testing Task` — QA work itself (test cases, quality review), not a defect.
+3. **Ask the user which tracker to use** — always, even when only one candidate
+   remains (so the tester sees what will be created). Present the candidates with
+   their one-line meaning. Ask-tool limit: at most 4 options, so put the three
+   above and, only if none of them is addable, the closest remaining ones
+   (`Task`, then `Common`).
+4. Handle the edge cases explicitly:
+
+| Situation | Behaviour |
 |---|---|
-| `can_add_issues: true` | Use Bug. This is the normal tester path. |
-| `false`, but another issue tracker is `true` | Tell the user Bug is not allowed for their account in this project, propose the closest match (`Task`, then `Common`), and continue only after they confirm. Never swap the tracker silently. |
-| `false` for **every** tracker | Stop. Show the project + the trackers returned, and tell the user their Redmine role cannot create issues there — a Leader/Manager must grant permission or create the issue. Do not attempt the create. |
+| One or more of Bug / Enhancement / Testing Task addable | Ask the tester to choose; no default is applied silently |
+| None of the three addable, but Task/Common are | Say the tester role cannot create QA trackers in this project, offer Task/Common, continue only on confirmation |
+| Nothing is addable (`false` everywhere) | Stop. Show the project and the trackers returned; a Leader/Manager must grant permission or create the issue. Do not attempt the create |
 
 Include the chosen tracker in the confirmation draft so the user sees it before
-anything is written.
+anything is written. If the user's answer differs from what the image implies
+(e.g. they pick `Enhancement` for something that is clearly a defect), note the
+mismatch once and follow their choice.
 
 Then **read the issue back** (get-issue capability, include attachments) and
 confirm the filename is listed. Report: issue ID, subject, URL, and
@@ -278,8 +296,9 @@ unless the user asks.
       `!<filename>!` embed, and the Attachments list
 - [ ] Token uploaded right before creation (single-use)
 - [ ] Tracker/priority/status IDs from LIVE project context
-- [ ] `can_add_issues` read for Bug: if false, the user was told and confirmed
-      a different tracker — never swapped silently, never force-created
+- [ ] Tracker **asked** from the addable candidates (Bug / Enhancement /
+      Testing Task) — never assumed, never defaulted; dev-key restrictions on
+      Bug are expected and are not treated as an error
 - [ ] Every required parameter supplied (project, subject, description,
       tracker, priority, status, assignee, start/due date, estimate, done_ratio)
       — the tool rejects partial calls
