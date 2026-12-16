@@ -214,7 +214,7 @@ defaults):
 | `project_id` | confirmed project |
 | `subject` | `[<module>] [BUG] <title>` |
 | `description` | Step 3 template (with `## Screenshot` embed) |
-| `tracker_id` | **Bug** — resolved from live project trackers, never hardcoded |
+| `tracker_id` | **Bug when the live project context says you may add it** (`can_add_issues: true`). If Bug is not addable, do not fail silently and do not force it: see the tracker gate below. |
 | `priority_id` | from the High/Medium/Low choice, mapped live |
 | `status_id` | the "New" status id from live data |
 | `assigned_to_id` | live member id — only when the user confirmed an assignee; otherwise ask (the parameter is required, so confirm rather than guess) |
@@ -228,6 +228,22 @@ defaults):
 If the tool rejects the call because a required custom field is missing, fetch
 project context with that `tracker_id` and ask the user for the value — do not
 retry blindly.
+
+### Tracker gate (check before drafting)
+
+Read `can_add_issues` for every tracker in the live project context. This is
+real per-user data, not a formality: a developer role can be allowed to add
+`Task`/`Feature`/`Common` but **not** `Bug`, and a user with no issue permission
+sees `false` everywhere.
+
+| Live result for **Bug** | What to do |
+|---|---|
+| `can_add_issues: true` | Use Bug. This is the normal tester path. |
+| `false`, but another issue tracker is `true` | Tell the user Bug is not allowed for their account in this project, propose the closest match (`Task`, then `Common`), and continue only after they confirm. Never swap the tracker silently. |
+| `false` for **every** tracker | Stop. Show the project + the trackers returned, and tell the user their Redmine role cannot create issues there — a Leader/Manager must grant permission or create the issue. Do not attempt the create. |
+
+Include the chosen tracker in the confirmation draft so the user sees it before
+anything is written.
 
 Then **read the issue back** (get-issue capability, include attachments) and
 confirm the filename is listed. Report: issue ID, subject, URL, and
@@ -262,6 +278,8 @@ unless the user asks.
       `!<filename>!` embed, and the Attachments list
 - [ ] Token uploaded right before creation (single-use)
 - [ ] Tracker/priority/status IDs from LIVE project context
+- [ ] `can_add_issues` read for Bug: if false, the user was told and confirmed
+      a different tracker — never swapped silently, never force-created
 - [ ] Every required parameter supplied (project, subject, description,
       tracker, priority, status, assignee, start/due date, estimate, done_ratio)
       — the tool rejects partial calls
