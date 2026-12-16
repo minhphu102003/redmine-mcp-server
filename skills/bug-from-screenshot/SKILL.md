@@ -64,14 +64,21 @@ work, the local shell for the one upload step). The bundled
    the tester has not run `redmine init`; say so and stop.
 2. **MCP connected**: confirm the Redmine MCP server is connected and the
    current user can create issues (tracker Bug allows Tester per live data).
-3. **Upload helper check**: run the bundled helper in check mode:
-   `powershell -NoProfile -ExecutionPolicy Bypass -File <skill-dir>\upload-attachment.ps1 -CheckOnly`
+3. **Resolve how this skill was loaded** (`skill://` vs a real folder):
+   - **Local install** (base directory is a real path, e.g.
+     `~/.agents/skills/bug-from-screenshot`): `upload-attachment.ps1` is on
+     disk next to this file — use it directly.
+   - **Served over MCP** (base directory looks like
+     `skill://<server>:bug-from-screenshot`): the `.ps1` is **not** a file on
+     disk, only an MCP resource. Do NOT try to execute a `skill://` path — it
+     will fail. Use the materialization step in Step 4.
+4. **Upload helper check**: run the helper in check mode (after Step 3 tells
+   you the path, or after materializing it in Step 4):
+   `powershell -NoProfile -ExecutionPolicy Bypass -File <helper-path> -CheckOnly`
    It prints only `{"configured":bool,"source":"env"|"mcp-config"|"mixed"|"missing"}`.
    - `configured:false` → an admin must set `REDMINE_URL` + `REDMINE_API_KEY`
      as user environment variables on this machine (or fix the local MCP
      config), then restart the agent. Tell the user exactly that; stop.
-   - If the helper file is missing (skill loaded remotely without payload),
-     use the inline fallback in Step 5.
 4. **Vision check**: confirm the active model supports image input (Rule 1).
    If the prompt you received contains a "model does not support" note
    instead of the image, stop and ask the user to switch models.
@@ -150,10 +157,24 @@ from live data and get ONE explicit confirmation.
 
 ## 6. Step 4 — Upload the image (host-local, gives the token)
 
-Immediately before creating (tokens are single-use — do not upload early):
+Immediately before creating (tokens are single-use — do not upload early).
+
+### 4a. Get a runnable helper path
+
+| How the skill was loaded | What to run |
+|---|---|
+| **Local folder** (real path) | `powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\upload-attachment.ps1" ...` |
+| **Over MCP** (`skill://<server>:bug-from-screenshot/...`) | Materialize first: read the resource `skill://<server-name>/upload-attachment.ps1`, **decode it if it arrives as a blob (base64)** rather than text, write it to a local temp file (e.g. `$env:TEMP\bug-from-screenshot\upload-attachment.ps1`), then run that temp path. Never pass a `skill://` path to PowerShell. |
+| **Helper unavailable** | Use the inline curl fallback (4c). |
+
+Writing the helper to temp is setup, not evasion: it is the same file the server
+serves, and it still reads credentials from the environment/config — never from
+your command line.
+
+### 4b. Run it
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File <skill-dir>\upload-attachment.ps1 `
+powershell -NoProfile -ExecutionPolicy Bypass -File "<helper-path>" `
   -FilePath "<path from Step 1>" -UploadFilename "<slug from Step 1>"
 ```
 
@@ -161,9 +182,7 @@ Output is one JSON line: `{"token":"...","filename":"...","content_type":"..."}`
 On failure (non-zero exit): report the HTTP status/message to the user and go
 to Fallbacks — do not create the issue claiming an attachment you don't have.
 
-**Fallback when the bundled script is unavailable** (skill loaded remotely,
-script not installed): run the equivalent curl yourself — the API key MUST be
-referenced via the environment variable, never written literally:
+### 4c. Inline fallback (no helper at all)
 
 ```powershell
 curl.exe -s -X POST "$env:REDMINE_URL/uploads.json?filename=<slug>.png" `
@@ -206,6 +225,8 @@ unless the user asks.
 
 - [ ] Vision model confirmed — never describe an image you did not receive
 - [ ] Original file path verified on disk before upload (not the chat preview)
+- [ ] Over MCP: helper materialized from `skill://<server>/upload-attachment.ps1`
+      to a temp file before running — never executed from a `skill://` path
 - [ ] API key never typed by you, never printed, never in the issue
 - [ ] Upload filename: ASCII slug, and identical in `uploads`, the
       `!<filename>!` embed, and the Attachments list

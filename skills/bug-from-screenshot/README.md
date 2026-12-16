@@ -19,6 +19,12 @@ A user-facing agent skill that turns a screenshot attached in chat into a Redmin
 
 The MCP server runs remotely and cannot read files on the tester's disk — that is why step 5 runs locally on the tester's machine. Everything else goes through the MCP tools.
 
+### Khi skill được nạp qua MCP (SEP-2640)
+
+Server có thể phục vụ skill này qua MCP (`redmine:bug-from-screenshot`). Khi đó `upload-attachment.ps1` **vẫn được serve** như một MCP resource (`skill://bug-from-screenshot/upload-attachment.ps1`, đã kiểm bằng `scripts/verify_skills.py`), nhưng `skill://` là đường dẫn ảo — không tồn tại file thật để PowerShell chạy. Vì vậy SKILL.md hướng dẫn agent **materialize**: đọc resource rồi ghi ra file tạm trước khi chạy. Muốn có sẵn file thật trên máy (không cần materialize), cài skill local bằng installer — hai cách dùng chung một nguồn script.
+
+Lưu ý vận hành: server chỉ serve skill có trong image. Sau khi thêm skill mới phải **rebuild và deploy lại image** thì client mới thấy `bug-from-screenshot` qua MCP; cài local thì không cần.
+
 ---
 
 ## 2. Installation
