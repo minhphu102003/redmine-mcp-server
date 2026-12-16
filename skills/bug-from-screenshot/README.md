@@ -31,7 +31,15 @@ Lưu ý vận hành: server chỉ serve skill có trong image. Muốn thấy `bu
 
 ## 2. Installation
 
-### One-liner installer (recommended)
+### One command, this skill only (recommended)
+
+```powershell
+irm https://raw.githubusercontent.com/minhphu102003/redmine-mcp-server/develop/scripts/install-skill-bug-from-screenshot.ps1 | iex
+```
+
+It downloads **only** `bug-from-screenshot` (`SKILL.md` + `upload-attachment.ps1`) into `%USERPROFILE%\.config\opencode\skills\bug-from-screenshot` — the global folder OpenCode Desktop and the CLI scan automatically. Nothing else to configure: the skill appears on its own (run `/reload` if the list has not refreshed yet). It also works offline from a checkout (`.\scripts\install-skill-bug-from-screenshot.ps1`), and `-Uninstall` removes it.
+
+### One-liner installer (all QA skills)
 
 ```powershell
 # Testers: installs this skill (with the upload helper) alongside the other QA skills

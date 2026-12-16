@@ -124,6 +124,12 @@ The QA skills track test cases and bugs in Google Sheets via a service account:
 | [`bug-reporting`](./skills/bug-reporting/README.md) | 🧪 Tester | *"log this bug"* → bug row with auto ID on Sheets |
 | [`bug-to-redmine`](./skills/bug-to-redmine/README.md) | 🧪 Tester | *"push bugs to Redmine"* → issues created, IDs written back |
 | [`bug-from-screenshot`](./skills/bug-from-screenshot/README.md) | 🧪 Tester | *"bug from this screenshot"* (attach image) → Redmine Bug issue with the image attached + embedded in the description |
+
+Install just this one skill (global, auto-loaded by OpenCode) with:
+
+```powershell
+irm https://raw.githubusercontent.com/minhphu102003/redmine-mcp-server/develop/scripts/install-skill-bug-from-screenshot.ps1 | iex
+```
 | [`status-sync`](./skills/status-sync/README.md) | 🧪 Tester | *"are devs done fixing?"* → sheet statuses synced from Redmine |
 | [`reopen-bug`](./skills/reopen-bug/README.md) | 🧪 Tester | *"reopen BUG-001"* → issue reopened via allowed workflow, sheet updated |
 
