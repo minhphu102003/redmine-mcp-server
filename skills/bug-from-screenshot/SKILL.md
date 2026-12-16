@@ -193,12 +193,30 @@ curl.exe -s -X POST "$env:REDMINE_URL/uploads.json?filename=<slug>.png" `
 
 ## 7. Step 5 — Create the issue via MCP, then verify
 
-Create the issue with the Redmine MCP (create-issue capability):
+Create the issue with the Redmine MCP (create-issue capability). The tool takes
+dedicated **required** parameters — supply every one of them (values marked
+"confirm" go into the draft the user approved; the rest are the standard bug
+defaults):
 
-- `project_id`, `subject`, `description` — from Step 3.
-- `tracker_id` — Bug, looked up live. `priority_id` / `status_id` (New) /
-  `assigned_to_id` — mapped live; assignee only if confirmed.
-- `extra_fields` — `{"uploads":[{"token":"<token>","filename":"<slug>.png","content_type":"image/png"}]}`
+| Parameter | Value |
+|---|---|
+| `project_id` | confirmed project |
+| `subject` | `[<module>] [BUG] <title>` |
+| `description` | Step 3 template (with `## Screenshot` embed) |
+| `tracker_id` | **Bug** — resolved from live project trackers, never hardcoded |
+| `priority_id` | from the High/Medium/Low choice, mapped live |
+| `status_id` | the "New" status id from live data |
+| `assigned_to_id` | live member id — only when the user confirmed an assignee; otherwise ask (the parameter is required, so confirm rather than guess) |
+| `start_date` | today (`YYYY-MM-DD`) |
+| `due_date` | today + 1 day (propose; let the user adjust) |
+| `estimated_hours` | 0 for a bug report unless the user says otherwise |
+| `done_ratio` | `0` |
+| `fields` | optional extras only: `category_id`, `fixed_version_id`, `custom_fields` |
+| `extra_fields` | `{"uploads":[{"token":"<token>","filename":"<slug>.png","content_type":"image/png"}]}` |
+
+If the tool rejects the call because a required custom field is missing, fetch
+project context with that `tracker_id` and ask the user for the value — do not
+retry blindly.
 
 Then **read the issue back** (get-issue capability, include attachments) and
 confirm the filename is listed. Report: issue ID, subject, URL, and
@@ -232,6 +250,9 @@ unless the user asks.
       `!<filename>!` embed, and the Attachments list
 - [ ] Token uploaded right before creation (single-use)
 - [ ] Tracker/priority/status IDs from LIVE project context
+- [ ] Every required parameter supplied (project, subject, description,
+      tracker, priority, status, assignee, start/due date, estimate, done_ratio)
+      — the tool rejects partial calls
 - [ ] Duplicate check done before creating
 - [ ] Issue read back: attachment filename present before claiming success
 - [ ] Sensitive content in the screenshot checked with the user
