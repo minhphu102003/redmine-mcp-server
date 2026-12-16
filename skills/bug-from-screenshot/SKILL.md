@@ -1,15 +1,16 @@
 ---
 name: bug-from-screenshot
 description: >-
-  Use when the user attaches a screenshot/image in chat and wants a Redmine bug
+  Use when the user attaches a screenshot/image in chat and wants a Redmine
   issue created from it, e.g. "tạo bug từ ảnh này", "bug từ screenshot",
   "log bug này kèm ảnh chụp", "create a bug from this screenshot". The tester
   only attaches the image and confirms one draft; the agent reads the image
-  with a vision model, drafts the bug, uploads the original image file to
-  Redmine, and creates the issue (tracker Bug) with the image embedded in the
-  description -- via the Redmine MCP tools plus one host-local upload step.
-  NOT for text-only bug reports (use bug-reporting) or batch sheet pushes
-  (use bug-to-redmine).
+  with a vision model, asks which tracker to use (Bug / Enhancement / Testing
+  Task, limited to the ones the account may create), drafts the issue, uploads
+  the original image file to Redmine, and creates the issue with the image
+  embedded in the description -- via the Redmine MCP tools plus one host-local
+  upload step. NOT for text-only bug reports (use bug-reporting) or batch
+  sheet pushes (use bug-to-redmine).
 ---
 
 # Bug From Screenshot
