@@ -6,6 +6,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [2.1.0] - 2026-12-16
+
+### Added
+- **`bug-from-screenshot` skill**: a tester attaches a screenshot in chat and the
+  agent creates a Redmine issue with the original image uploaded and embedded in
+  the description. Reads the image with a vision model, asks only what the image
+  cannot tell, asks which tracker to use (`Bug` / `Enhancement` / `Testing Task`,
+  limited to what the account may create), drafts the English description, uploads
+  the file and creates the issue through the MCP tools.
+- **One-command installer** for that skill only:
+  `scripts/install-skill-bug-from-screenshot.ps1` installs `SKILL.md` +
+  `upload-attachment.ps1` into the OpenCode global skills folder.
+- **Host-local upload helper** (`upload-attachment.ps1`) that resolves credentials
+  from `REDMINE_URL`/`REDMINE_API_KEY` or the local OpenCode MCP config and prints
+  only the upload token. It is shipped by the tester/user/Claude Desktop installers.
+- **Tester guide** for OpenCode Desktop: `docs/bug-from-screenshot-desktop.md`.
+- **Tests** for the documented inline upload command
+  (`tests/test_bug_from_screenshot_upload.py`).
+
+### Changed
+- `bug-to-redmine` description template documents the `## Screenshot` embed line.
+
 ## [2.0.0] - 2026-12-11
 
 ### Changed (BREAKING)
