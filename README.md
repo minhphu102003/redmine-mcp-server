@@ -123,6 +123,7 @@ The QA skills track test cases and bugs in Google Sheets via a service account:
 | [`testcase-generation`](./skills/testcase-generation/README.md) | 🧪 Tester | *"test cases for this story"* → reviewed cases written to Sheets |
 | [`bug-reporting`](./skills/bug-reporting/README.md) | 🧪 Tester | *"log this bug"* → bug row with auto ID on Sheets |
 | [`bug-to-redmine`](./skills/bug-to-redmine/README.md) | 🧪 Tester | *"push bugs to Redmine"* → issues created, IDs written back |
+| [`bug-from-screenshot`](./skills/bug-from-screenshot/README.md) | 🧪 Tester | *"bug from this screenshot"* (attach image) → Redmine Bug issue with the image attached + embedded in the description |
 | [`status-sync`](./skills/status-sync/README.md) | 🧪 Tester | *"are devs done fixing?"* → sheet statuses synced from Redmine |
 | [`reopen-bug`](./skills/reopen-bug/README.md) | 🧪 Tester | *"reopen BUG-001"* → issue reopened via allowed workflow, sheet updated |
 
@@ -142,7 +143,7 @@ skills locally as described above. Details and verification steps:
 Claude Desktop imports skills as ZIP files — ideal when you don't work inside a repository. There are two bundles: pick yours and build it with `-Lane`:
 
 ```powershell
-# Testers (6 ZIPs)
+# Testers (7 ZIPs)
 irm https://raw.githubusercontent.com/minhphu102003/redmine-mcp-server/develop/scripts/install-skills-claude-desktop.ps1 -OutFile install-skills-claude-desktop.ps1; .\install-skills-claude-desktop.ps1 -Lane tester
 ```
 
@@ -157,10 +158,11 @@ Then **Settings → Customize → Skills → Add Skill → Upload ZIP** (repeat 
 |---|---|---|
 | `redmine-init` | 🧪 Tester (+ 💻 Dev starter, shared) | `SKILL.md`, `google-sheets-schema.md`, `member-rules-catalog.md` |
 | `testcase-generation`, `bug-reporting`, `bug-to-redmine`, `status-sync`, `reopen-bug` | 🧪 Tester | `SKILL.md` (+ `USER_STORY_TEMPLATE.md` for `testcase-generation`) |
+| `bug-from-screenshot` | 🧪 Tester | `SKILL.md` + `upload-attachment.ps1` |
 | `user-story-writing` | 👔 Boss | `SKILL.md` + vendored `USER_STORY_TEMPLATE.md` |
 | `boss-project-oversight` | 👔 Boss | `SKILL.md` + `picker-template.html` + `week-picker-template.html` + `widget-template.html` |
 
-Omit `-Lane` (or use `-Lane all`) to build all 8 ZIPs at once.
+Omit `-Lane` (or use `-Lane all`) to build all 9 ZIPs at once.
 
 ### For user-level install (opencode global / ChatGPT desktop)
 
@@ -170,7 +172,7 @@ Prefer this when you want skills **everywhere**, not just one repo — opencode 
 irm https://raw.githubusercontent.com/minhphu102003/redmine-mcp-server/develop/scripts/install-skills-user.ps1 | iex
 ```
 
-Installs 7 skills (`redmine-init`, `testcase-generation`, `bug-reporting`, `bug-to-redmine`, `status-sync`, `reopen-bug`, `boss-project-oversight`) plus their template files (`README.md` excluded). Hitting GitHub rate limits on re-runs? Set `$env:GITHUB_TOKEN = "<your_pat>"` first (`public_repo` scope is enough). Uninstall: `Remove-Item -Recurse -Force $env:USERPROFILE\.agents\skills`.
+Installs 8 skills (`redmine-init`, `testcase-generation`, `bug-reporting`, `bug-to-redmine`, `bug-from-screenshot`, `status-sync`, `reopen-bug`, `boss-project-oversight`) plus their template files (`README.md` excluded). Hitting GitHub rate limits on re-runs? Set `$env:GITHUB_TOKEN = "<your_pat>"` first (`public_repo` scope is enough). Uninstall: `Remove-Item -Recurse -Force $env:USERPROFILE\.agents\skills`.
 
 **Install to the folder you're standing in instead** — e.g. run from `D:\` and the skills land in `D:\.agents\skills\`, not under your user profile. Use this when you want the skills scoped to one place on disk (a shared drive, a portable workspace, …) rather than everywhere for your Windows account. Because `irm … | iex` can't take parameters, download the script first, then pass `-Local` (the `;` separators make the whole block safe to paste as a single line):
 
@@ -178,7 +180,7 @@ Installs 7 skills (`redmine-init`, `testcase-generation`, `bug-reporting`, `bug-
 irm https://raw.githubusercontent.com/minhphu102003/redmine-mcp-server/develop/scripts/install-skills-user.ps1 -OutFile install-skills-user.ps1; .\install-skills-user.ps1 -Local; Remove-Item install-skills-user.ps1
 ```
 
-Same 7 skills, same payloads — only the destination changes to `<current-directory>\.agents\skills`. Uninstall: `Remove-Item -Recurse -Force .\.agents` (from that folder).
+Same 8 skills, same payloads — only the destination changes to `<current-directory>\.agents\skills`. Uninstall: `Remove-Item -Recurse -Force .\.agents` (from that folder).
 
 ### For Codex (all skills from a local clone)
 

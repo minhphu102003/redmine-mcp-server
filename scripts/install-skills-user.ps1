@@ -44,12 +44,13 @@ if ($libCandidate) {
     . ([scriptblock]::Create($libCode))
 }
 
-# 6 tester skills (same list as install-skills-tester.ps1) + boss oversight
+# 7 tester skills (same list as install-skills-tester.ps1) + boss oversight
 $skills = @(
     "redmine-init",
     "testcase-generation",
     "bug-reporting",
     "bug-to-redmine",
+    "bug-from-screenshot",
     "status-sync",
     "reopen-bug",
     "boss-project-oversight"
@@ -71,8 +72,10 @@ Write-Host ""
 foreach ($skill in $skills) {
     $dest = Join-Path $destRoot $skill
     # Boss-only: ship the widget template alongside the skill payload.
+    # bug-from-screenshot: ship the upload helper alongside the skill payload.
     $extraExt = @()
     if ($skill -eq "boss-project-oversight") { $extraExt = @(".html") }
+    if ($skill -eq "bug-from-screenshot") { $extraExt = @(".ps1") }
     try {
         Install-SkillFromGitHub -SkillName $skill -Repo $Repo -Branch $Branch -DestDir $dest -GitHubToken $GitHubToken -ExtraExtensions $extraExt
         $files = Get-ChildItem -Path $dest -File | Select-Object -ExpandProperty Name

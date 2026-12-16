@@ -31,7 +31,7 @@ if ($libCandidate) {
     . ([scriptblock]::Create($libCode))
 }
 
-$skills = @("redmine-init", "testcase-generation", "bug-reporting", "bug-to-redmine", "status-sync", "reopen-bug")
+$skills = @("redmine-init", "testcase-generation", "bug-reporting", "bug-to-redmine", "bug-from-screenshot", "status-sync", "reopen-bug")
 
 if ([string]::IsNullOrWhiteSpace($Target)) {
     try {
@@ -59,11 +59,15 @@ if ($localSkills -and (Test-Path -LiteralPath $localSkills)) {
 foreach ($skill in $skills) {
     $dest = Join-Path $destRoot $skill
 
+    # bug-from-screenshot: ship the upload helper alongside the skill payload.
+    $extraExt = @()
+    if ($skill -eq "bug-from-screenshot") { $extraExt = @(".ps1") }
+
     if ($local) {
-        Install-SkillFromLocal -SkillName $skill -SourceDir (Join-Path $localSkills $skill) -DestDir $dest
+        Install-SkillFromLocal -SkillName $skill -SourceDir (Join-Path $localSkills $skill) -DestDir $dest -ExtraExtensions $extraExt
         Write-Host "Installed: $dest (local copy)"
     } else {
-        Install-SkillFromGitHub -SkillName $skill -Repo $Repo -Branch $Branch -DestDir $dest
+        Install-SkillFromGitHub -SkillName $skill -Repo $Repo -Branch $Branch -DestDir $dest -ExtraExtensions $extraExt
         Write-Host "Installed: $dest (from github)"
     }
 }
@@ -72,5 +76,5 @@ Write-Host ""
 Write-Host "Tester skills installed into: $destRoot"
 Write-Host "opencode and Agent SDK auto-scan .agents/skills/. You are free to move the folders anywhere else."
 Write-Host ""
-Write-Host "QA skills installed: testcase-generation, bug-reporting, bug-to-redmine, status-sync, reopen-bug"
+Write-Host "QA skills installed: testcase-generation, bug-reporting, bug-to-redmine, bug-from-screenshot, status-sync, reopen-bug"
 Write-Host "Also installed: redmine-init (needed for .redmine and .google-sheets memory)"

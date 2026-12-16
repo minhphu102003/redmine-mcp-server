@@ -33,7 +33,7 @@ if ($libCandidate) {
     . ([scriptblock]::Create($libCode))
 }
 
-$skills = @("redmine-init", "redmine-issue-workflow", "redmine-planning", "redmine-daily-report", "boss-project-oversight", "testcase-generation", "bug-reporting", "bug-to-redmine", "status-sync", "reopen-bug")
+$skills = @("redmine-init", "redmine-issue-workflow", "redmine-planning", "redmine-daily-report", "boss-project-oversight", "testcase-generation", "bug-reporting", "bug-to-redmine", "bug-from-screenshot", "status-sync", "reopen-bug")
 
 if ([string]::IsNullOrWhiteSpace($Target)) {
     try {
@@ -62,8 +62,10 @@ foreach ($skill in $skills) {
     $dest = Join-Path $destRoot $skill
 
     # Boss-only: ship the widget template alongside the skill payload.
+    # bug-from-screenshot: ship the upload helper alongside the skill payload.
     $extraExt = @()
     if ($skill -eq "boss-project-oversight") { $extraExt = @(".html") }
+    if ($skill -eq "bug-from-screenshot") { $extraExt = @(".ps1") }
 
     if ($local) {
         Install-SkillFromLocal -SkillName $skill -SourceDir (Join-Path $localSkills $skill) -DestDir $dest -ExtraExtensions $extraExt

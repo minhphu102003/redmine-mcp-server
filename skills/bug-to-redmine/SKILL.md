@@ -146,6 +146,7 @@ Rules:
 - `Steps to Reproduce` / `Actual Result` / `Expected Result`: parse from the bug description (column D). If already structured → keep as-is. If raw → restructure into this format.
 - `Environment`: extract from bug description if present, otherwise omit the bullet.
 - `Attachments`: note any referenced files/paths, otherwise "None".
+- When the screenshot was uploaded as a real Redmine attachment (see the `bug-from-screenshot` skill), add a `## Screenshot` section above Attachments with the embed line `!<filename>!` and list the filename here — the attachment then renders inline in the description.
 - Do NOT invent details — only use what's in the bug sheet.
 
 ---

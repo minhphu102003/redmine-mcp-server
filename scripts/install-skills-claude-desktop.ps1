@@ -27,6 +27,7 @@ $TesterSkills = @(
     "testcase-generation",
     "bug-reporting",
     "bug-to-redmine",
+    "bug-from-screenshot",
     "status-sync",
     "reopen-bug"
 )
@@ -61,12 +62,15 @@ foreach ($SkillName in $SkillNames) {
         $JsonContent = $WebResponse.Content
         $Response = ConvertFrom-Json -InputObject $JsonContent
         # Boss-only: also ship the widget template (.html) with the skill.
+        # bug-from-screenshot: also ship the upload helper (.ps1) with the skill.
         $wantHtml = $SkillName -eq "boss-project-oversight"
+        $wantPs1 = $SkillName -eq "bug-from-screenshot"
         foreach ($Item in $Response) {
             if ($Item.type -ne "file") { continue }
             $isMd = $Item.name -match "\.md$" -and $Item.name -ne "README.md"
             $isHtml = $wantHtml -and $Item.name -like "*.html" -and $Item.name -notlike "README.*"
-            if (-not ($isMd -or $isHtml)) { continue }
+            $isPs1 = $wantPs1 -and $Item.name -like "*.ps1" -and $Item.name -notlike "README.*"
+            if (-not ($isMd -or $isHtml -or $isPs1)) { continue }
             $DownloadUrl = "${RawBase}/skills/${SkillName}/$($Item.name)"
             $DestPath = Join-Path $SkillDir $Item.name
             try {
