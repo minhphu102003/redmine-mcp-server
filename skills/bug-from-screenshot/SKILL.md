@@ -119,13 +119,22 @@ Ask the user (structured ask tool, plain text as fallback) only for gaps:
 
 ## 5. Step 3 — Draft and confirm
 
-Subject: `[<module>] [BUG] <short title from the image>` (1–2 lines, in the
-naming style of the `bug-to-redmine` skill).
+Subject: `[<module>] [<Tracker>] <short title from the image>` — the **Tracker
+label mirrors the tracker the tester picked** (1–2 lines, in the naming style of
+the `bug-to-redmine` skill):
 
-Description (English, fixed template):
+| Chosen tracker | Subject prefix | Example |
+|---|---|---|
+| Bug | `[<module>] [BUG]` | `[Auth] [BUG] Login fails with special characters` |
+| Enhancement | `[<module>] [Enhancement]` | `[Auth] [Enhancement] Password field lacks show/hide toggle` |
+| Testing Task | `[<module>] [Testing Task]` | `[Auth] [Testing Task] Add regression cases for login` |
+| Task / Common (fallback only) | `[<module>] [<Tracker>]` | `[Auth] [Task] …` |
+
+Description (English, fixed template — the first heading also follows the chosen
+tracker: `## Bug Summary`, `## Enhancement Summary`, `## Testing Task Summary`):
 
 ```markdown
-## Bug Summary
+## <Bug|Enhancement|Testing Task> Summary
 - **Priority**: <High|Medium|Low>
 - **Reporter**: <from .redmine memory>
 - **Test Case**: <test_case_id or "N/A">
@@ -215,7 +224,7 @@ defaults):
 | Parameter | Value |
 |---|---|
 | `project_id` | confirmed project |
-| `subject` | `[<module>] [BUG] <title>` |
+| `subject` | `[<module>] [<Tracker>] <title>` — the label mirrors the tracker the tester chose |
 | `description` | Step 3 template (with `## Screenshot` embed) |
 | `tracker_id` | **Chosen by the tester** from the live-addable candidates (Bug / Enhancement / Testing Task, resolved per Tracker gate below) — never hardcoded, never defaulted silently |
 | `priority_id` | from the High/Medium/Low choice, mapped live |
@@ -295,6 +304,8 @@ unless the user asks.
 - [ ] Upload filename: ASCII slug, and identical in `uploads`, the
       `!<filename>!` embed, and the Attachments list
 - [ ] Token uploaded right before creation (single-use)
+- [ ] Subject prefix mirrors the chosen tracker (`[BUG]` / `[Enhancement]` /
+      `[Testing Task]`), and the first description heading matches it
 - [ ] Tracker/priority/status IDs from LIVE project context
 - [ ] Tracker **asked** from the addable candidates (Bug / Enhancement /
       Testing Task) — never assumed, never defaulted; dev-key restrictions on

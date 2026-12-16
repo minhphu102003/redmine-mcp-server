@@ -12,7 +12,7 @@ A user-facing agent skill that turns a screenshot attached in chat into a Redmin
 |---|---|---|
 | 1 | Tester | Attaches an image in chat (+ a short note if needed) |
 | 2 | Agent | Reads the image with a vision model; asks only for what the image cannot tell (steps, expected, priority, module) |
-| 3 | Agent | Drafts `[Module] [BUG] title` + the standard English bug description, embeds `!<filename>!` |
+| 3 | Agent | Drafts `[Module] [<Tracker>] title` — the label follows the tracker the tester picks (BUG / Enhancement / Testing Task) — plus the standard English description, embeds `!<filename>!` |
 | 4 | Tester | Confirms the draft in one click/reply |
 | 5 | Agent | Uploads the original file to Redmine (`/uploads.json`) with a self-contained command (Step 4a) — the API key stays in an env var or the local MCP config, never in chat |
 | 6 | Agent | Creates the issue via the Redmine MCP (`tracker = Bug`, `uploads` with the returned token), reads it back, and reports the link |
@@ -83,7 +83,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .agents\skills\bug-from-scre
 
 ### Kết quả
 
-- Issue Redmine mới với tracker **Bug**, đúng subject `[Module] [BUG] …`
+- Issue Redmine mới với tracker tester chọn (Bug / Enhancement / Testing Task), subject `[Module] [<Tracker>] …` tương ứng
 - Ảnh gốc đính kèm trong issue **và hiển thị inline trong description**
 - Agent trả link issue để bạn kiểm tra
 
