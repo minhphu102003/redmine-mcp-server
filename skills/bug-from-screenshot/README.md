@@ -19,13 +19,15 @@ A user-facing agent skill that turns a screenshot attached in chat into a Redmin
 
 The MCP server runs remotely and cannot read files on the tester's disk — that is why step 5 runs locally on the tester's machine. Everything else goes through the MCP tools.
 
-### Khi skill được nạp qua MCP (SEP-2640)
+### OpenCode chưa hỗ trợ chính thức "skill over MCP"
 
-Server có thể phục vụ skill này qua MCP (`redmine:bug-from-screenshot`). Khi đó `upload-attachment.ps1` **vẫn được serve** như MCP resource (`skill://bug-from-screenshot/upload-attachment.ps1`), nhưng `skill://` là đường dẫn ảo — không có file thật để PowerShell chạy.
+OpenCode **không** hỗ trợ chính thức skill phục vụ qua MCP (`experimental.mcp_skills` chỉ là thử nghiệm, không nằm trong contract phát hành). Vì vậy cách dùng chuẩn là **cài skill về máy** bằng installer ở mục 2 — skill nằm trong `%USERPROFILE%\.config\opencode\skills\bug-from-screenshot`, hoạt động với mọi phiên bản OpenCode, không phụ thuộc image server.
 
-Vì vậy skill **không phụ thuộc vào script nữa**: bước upload chính (Step 4a) là một lệnh PowerShell tự chứa, tự đọc credential từ `REDMINE_URL`/`REDMINE_API_KEY` hoặc từ header `X-Redmine-*` trong config OpenCode, rồi upload và in token. Lệnh này chạy giống nhau trên client cũ và client mới, cài local hay nạp qua MCP — không cần materialize, không cần nâng cấp client. Script `.ps1` chỉ còn là shortcut tuỳ chọn cho máy đã cài local.
+Server vẫn có thể serve skill này như MCP resource (`redmine:bug-from-screenshot`, `skill://bug-from-screenshot/upload-attachment.ps1`), nhưng đó là đường dự phòng/đường thử nghiệm, không phải đường cài đặt khuyến nghị — và `skill://` là đường dẫn ảo, không có file thật để PowerShell chạy.
 
-Lưu ý vận hành: server chỉ serve skill có trong image. Muốn thấy `bug-from-screenshot` qua MCP thì phải **rebuild + deploy lại image**; cài local bằng installer thì dùng được ngay.
+Vì vậy skill **không phụ thuộc vào script**: bước upload chính (Step 4a) là một lệnh PowerShell tự chứa, tự đọc credential từ `REDMINE_URL`/`REDMINE_API_KEY` hoặc từ header `X-Redmine-*` trong config OpenCode, rồi upload và in token. Lệnh này chạy giống nhau trên client cũ và client mới, cài local hay nạp qua MCP — không cần materialize, không cần nâng cấp client. Script `.ps1` chỉ còn là shortcut tuỳ chọn cho máy đã cài local.
+
+Lưu ý vận hành: muốn thấy `bug-from-screenshot` qua MCP thì image phải có skill và phải rebuild + deploy lại; còn cài local bằng installer thì dùng được ngay, không cần đợi server.
 
 ---
 

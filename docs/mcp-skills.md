@@ -10,6 +10,12 @@ through the same connection it already uses for tools.
 - Payload: the `skills/` folder of this repo (baked into the Docker image at `/app/skills`)
 - Verification script: `scripts/verify_skills.py`
 
+> **Client support is experimental.** Clients must opt in to the extension, and
+> OpenCode's opt-in flag (`"experimental": { "mcp_skills": true }`) is not part of
+> its released contract — it can change or disappear between versions. Treat
+> local installation (`scripts/install-skills-*.ps1`) as the supported path and
+> this page as the experimental alternative.
+
 ## How the server serves skills
 
 1. On startup `register_skills(mcp)` looks for a skills directory in this order:

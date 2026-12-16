@@ -99,7 +99,7 @@ The server speaks **stateless Streamable HTTP** at `http://127.0.0.1:8000/mcp` (
 
 - `X-Redmine-*` headers are only needed in `dynamic` auth mode; the default `legacy` mode uses the key from `.env.docker`.
 - `X-MCP-Tools` is optional: without it the agent sees the 22 default tools; with it, wiki/personnel/sheets/memory groups are added (42 total). See [tool groups](./docs/mcp-tools.md#tool-groups-per-connection-filtering).
-- Want the skills served by the server instead of installed locally? Add `"experimental": { "mcp_skills": true }` next to `mcp` — see [Skills over MCP](./docs/mcp-skills.md).
+- Want the skills served by the server instead of installed locally? That path is **experimental** — `"experimental": { "mcp_skills": true }` next to `mcp`, see [Skills over MCP](./docs/mcp-skills.md). OpenCode does not officially support it yet, so the supported way to get a skill is the local installers above.
 
 Configs for Claude Desktop, VS Code, Grok, Codex, and Cline live in [integrations.md](./docs/integrations.md). Keep secrets out of git (`"{env:REDMINE_API_KEY}"`, `env_http_headers`, ...). Restart your agent after editing.
 
@@ -138,14 +138,14 @@ Full tester walkthrough (Desktop, credentials, tracker choice, troubleshooting):
 
 ### Or skip the install: let the server serve the skills
 
-The server already ships these skills and can hand them to the agent over MCP
-(SEP-2640). Clients that implement the extension — opencode v2 with
-`"experimental": { "mcp_skills": true }`, or any FastMCP-based client — see them
+The server can also hand these skills to the agent over MCP (SEP-2640). This is
+**experimental**: clients that implement the extension — opencode with
+`"experimental": { "mcp_skills": true }`, or a FastMCP-based client — see them
 namespace-prefixed (`redmine:redmine-issue-workflow`) and always read the copy
-inside the running image, so a rebuilt server updates every agent. Clients
-without the extension keep working normally with the tools and can still install
-skills locally as described above. Details and verification steps:
-[Skills over MCP](./docs/mcp-skills.md).
+inside the running image, so a rebuilt server updates every agent. OpenCode does
+not officially commit to this flag, so prefer the local installers above; clients
+without the extension keep working normally with the tools. Details and
+verification steps: [Skills over MCP](./docs/mcp-skills.md).
 
 ### For Claude Desktop users (testers & boss: no repo needed)
 
