@@ -14,16 +14,18 @@ A user-facing agent skill that turns a screenshot attached in chat into a Redmin
 | 2 | Agent | Reads the image with a vision model; asks only for what the image cannot tell (steps, expected, priority, module) |
 | 3 | Agent | Drafts `[Module] [BUG] title` + the standard English bug description, embeds `!<filename>!` |
 | 4 | Tester | Confirms the draft in one click/reply |
-| 5 | Agent | Uploads the original file to Redmine (`/uploads.json`) using the bundled `upload-attachment.ps1` — the API key stays in a local env var, never in chat |
+| 5 | Agent | Uploads the original file to Redmine (`/uploads.json`) with a self-contained command (Step 4a) — the API key stays in an env var or the local MCP config, never in chat |
 | 6 | Agent | Creates the issue via the Redmine MCP (`tracker = Bug`, `uploads` with the returned token), reads it back, and reports the link |
 
 The MCP server runs remotely and cannot read files on the tester's disk — that is why step 5 runs locally on the tester's machine. Everything else goes through the MCP tools.
 
 ### Khi skill được nạp qua MCP (SEP-2640)
 
-Server có thể phục vụ skill này qua MCP (`redmine:bug-from-screenshot`). Khi đó `upload-attachment.ps1` **vẫn được serve** như một MCP resource (`skill://bug-from-screenshot/upload-attachment.ps1`, đã kiểm bằng `scripts/verify_skills.py`), nhưng `skill://` là đường dẫn ảo — không tồn tại file thật để PowerShell chạy. Vì vậy SKILL.md hướng dẫn agent **materialize**: đọc resource rồi ghi ra file tạm trước khi chạy. Muốn có sẵn file thật trên máy (không cần materialize), cài skill local bằng installer — hai cách dùng chung một nguồn script.
+Server có thể phục vụ skill này qua MCP (`redmine:bug-from-screenshot`). Khi đó `upload-attachment.ps1` **vẫn được serve** như MCP resource (`skill://bug-from-screenshot/upload-attachment.ps1`), nhưng `skill://` là đường dẫn ảo — không có file thật để PowerShell chạy.
 
-Lưu ý vận hành: server chỉ serve skill có trong image. Sau khi thêm skill mới phải **rebuild và deploy lại image** thì client mới thấy `bug-from-screenshot` qua MCP; cài local thì không cần.
+Vì vậy skill **không phụ thuộc vào script nữa**: bước upload chính (Step 4a) là một lệnh PowerShell tự chứa, tự đọc credential từ `REDMINE_URL`/`REDMINE_API_KEY` hoặc từ header `X-Redmine-*` trong config OpenCode, rồi upload và in token. Lệnh này chạy giống nhau trên client cũ và client mới, cài local hay nạp qua MCP — không cần materialize, không cần nâng cấp client. Script `.ps1` chỉ còn là shortcut tuỳ chọn cho máy đã cài local.
+
+Lưu ý vận hành: server chỉ serve skill có trong image. Muốn thấy `bug-from-screenshot` qua MCP thì phải **rebuild + deploy lại image**; cài local bằng installer thì dùng được ngay.
 
 ---
 

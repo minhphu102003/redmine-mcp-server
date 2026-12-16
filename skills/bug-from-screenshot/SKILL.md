@@ -64,21 +64,20 @@ work, the local shell for the one upload step). The bundled
    the tester has not run `redmine init`; say so and stop.
 2. **MCP connected**: confirm the Redmine MCP server is connected and the
    current user can create issues (tracker Bug allows Tester per live data).
-3. **Resolve how this skill was loaded** (`skill://` vs a real folder):
+3. **Resolve how this skill was loaded** (`skill://` vs a real folder) — this
+   only decides whether the optional helper in Step 4b exists; Step 4a works in
+   both cases, so never block on it:
    - **Local install** (base directory is a real path, e.g.
      `~/.agents/skills/bug-from-screenshot`): `upload-attachment.ps1` is on
-     disk next to this file — use it directly.
+     disk next to this file.
    - **Served over MCP** (base directory looks like
      `skill://<server>:bug-from-screenshot`): the `.ps1` is **not** a file on
-     disk, only an MCP resource. Do NOT try to execute a `skill://` path — it
-     will fail. Use the materialization step in Step 4.
-4. **Upload helper check**: run the helper in check mode (after Step 3 tells
-   you the path, or after materializing it in Step 4):
-   `powershell -NoProfile -ExecutionPolicy Bypass -File <helper-path> -CheckOnly`
-   It prints only `{"configured":bool,"source":"env"|"mcp-config"|"mixed"|"missing"}`.
-   - `configured:false` → an admin must set `REDMINE_URL` + `REDMINE_API_KEY`
-     as user environment variables on this machine (or fix the local MCP
-     config), then restart the agent. Tell the user exactly that; stop.
+     disk — use Step 4a and ignore 4b.
+4. **Credential check** (optional, saves a failed upload): if you can, confirm
+   `REDMINE_URL`/`REDMINE_API_KEY` are set, or that the local OpenCode MCP
+   config contains `X-Redmine-URL`/`X-Redmine-API-Key` headers — Step 4a reads
+   either source itself. Neither → an admin must set the env vars once on this
+   machine, then restart the agent. Tell the user exactly that and stop.
 4. **Vision check**: confirm the active model supports image input (Rule 1).
    If the prompt you received contains a "model does not support" note
    instead of the image, stop and ask the user to switch models.
@@ -159,37 +158,49 @@ from live data and get ONE explicit confirmation.
 
 Immediately before creating (tokens are single-use — do not upload early).
 
-### 4a. Get a runnable helper path
+**Use 4a by default.** It is self-contained: it resolves credentials itself, so
+it behaves identically whether this skill was installed locally or served over
+MCP. Do not read the helper from a `skill://` URI, and do not require the helper
+to be on disk.
 
-| How the skill was loaded | What to run |
-|---|---|
-| **Local folder** (real path) | `powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\upload-attachment.ps1" ...` |
-| **Over MCP** (`skill://<server>:bug-from-screenshot/...`) | Materialize first: read the resource `skill://<server-name>/upload-attachment.ps1`, **decode it if it arrives as a blob (base64)** rather than text, write it to a local temp file (e.g. `$env:TEMP\bug-from-screenshot\upload-attachment.ps1`), then run that temp path. Never pass a `skill://` path to PowerShell. |
-| **Helper unavailable** | Use the inline curl fallback (4c). |
+### 4a. Primary — one self-contained command (works everywhere)
 
-Writing the helper to temp is setup, not evasion: it is the same file the server
-serves, and it still reads credentials from the environment/config — never from
-your command line.
-
-### 4b. Run it
+Replace the two placeholders on the first line, run the whole block, and read
+the token from the JSON it prints:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "<helper-path>" `
+$f='<path to the image from Step 1>'; $n='<upload slug from Step 1>'
+$cfg = "$env:USERPROFILE\.config\opencode\opencode.json"
+$c = if (Test-Path -LiteralPath $cfg) { Get-Content -LiteralPath $cfg -Raw } else { '' }
+$u = if ($env:REDMINE_URL) { $env:REDMINE_URL } else { [regex]::Match($c,'"X-Redmine-URL"\s*:\s*"([^"]+)"').Groups[1].Value }
+$k = if ($env:REDMINE_API_KEY) { $env:REDMINE_API_KEY } else { [regex]::Match($c,'"X-Redmine-API-Key"\s*:\s*"([^"]+)"').Groups[1].Value }
+if ($u -like '{env:*') { $u = [Environment]::GetEnvironmentVariable($u.Substring(5).TrimEnd('}')) }
+if ($k -like '{env:*') { $k = [Environment]::GetEnvironmentVariable($k.Substring(5).TrimEnd('}')) }
+if (-not $u -or -not $k) { Write-Output '{"error":"credentials missing"}'; exit 3 }
+if (-not (Test-Path -LiteralPath $f)) { Write-Output '{"error":"file not found"}'; exit 4 }
+$r = & curl.exe -s -X POST ($u.TrimEnd('/') + '/uploads.json?filename=' + $n) -H ("X-Redmine-API-Key: " + $k) -H 'Content-Type: application/octet-stream' --data-binary ("@" + $f)
+$t = [regex]::Match([string]$r,'"token"\s*:\s*"([^"]+)"').Groups[1].Value
+if (-not $t) { Write-Output ('{"error":"upload failed","response":' + [string]$r + '}'); exit 5 }
+Write-Output ('{"token":"' + $t + '","filename":"' + $n + '"}')
+```
+
+Success prints `{"token":"...","filename":"..."}`. Non-zero exit means no token —
+report the printed error and go to Fallbacks; never create the issue claiming an
+attachment you do not have.
+
+### 4b. Optional shortcut — helper on disk (local installs only)
+
+If this skill was installed into a local folder (base directory is a real path,
+not `skill://`), the bundled helper does the same thing with less inline code:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\upload-attachment.ps1" `
   -FilePath "<path from Step 1>" -UploadFilename "<slug from Step 1>"
 ```
 
-Output is one JSON line: `{"token":"...","filename":"...","content_type":"..."}`.
-On failure (non-zero exit): report the HTTP status/message to the user and go
-to Fallbacks — do not create the issue claiming an attachment you don't have.
-
-### 4c. Inline fallback (no helper at all)
-
-```powershell
-curl.exe -s -X POST "$env:REDMINE_URL/uploads.json?filename=<slug>.png" `
-  -H "X-Redmine-API-Key: $env:REDMINE_API_KEY" `
-  -H "Content-Type: application/octet-stream" `
-  --data-binary "@<path>"
-```
+Output is `{"token":"...","filename":"...","content_type":"..."}`. If the file is
+not on disk (skill served over MCP), ignore this section and use 4a — never
+materialize or execute a `skill://` path.
 
 ## 7. Step 5 — Create the issue via MCP, then verify
 
@@ -233,7 +244,8 @@ unless the user asks.
 |---|---|
 | Text-only model | Stop; ask user to switch to a vision model (Rule 1) |
 | No local file path for the image | Ask user to save + re-attach the file (Step 1) |
-| Upload helper not configured | Admin sets `REDMINE_URL`/`REDMINE_API_KEY` env vars once; restart agent |
+| Upload returns `{"error":"credentials missing"}` | Admin sets `REDMINE_URL`/`REDMINE_API_KEY` env vars once; restart agent |
+| Upload returns `{"error":"upload failed",...}` | Read the HTTP status in `response` (401/403 = key/permission, 422 = too large) |
 | Upload HTTP 401/403 | API key invalid or lacks permission — do not retry blindly; report to admin |
 | Upload HTTP 422 (too large) | Ask user for a cropped/compressed copy, or go manual |
 | Create-with-upload fails | Ask before recreating without attachment; if user approves, create plain and give them the Redmine link to attach the file manually on the web UI — state clearly the image is NOT attached yet |
@@ -243,8 +255,8 @@ unless the user asks.
 
 - [ ] Vision model confirmed — never describe an image you did not receive
 - [ ] Original file path verified on disk before upload (not the chat preview)
-- [ ] Over MCP: helper materialized from `skill://<server>/upload-attachment.ps1`
-      to a temp file before running — never executed from a `skill://` path
+- [ ] Upload used Step 4a by default — a `skill://` path is never passed to
+      PowerShell and the helper is never required to exist on disk
 - [ ] API key never typed by you, never printed, never in the issue
 - [ ] Upload filename: ASCII slug, and identical in `uploads`, the
       `!<filename>!` embed, and the Attachments list
