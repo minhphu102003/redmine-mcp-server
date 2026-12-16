@@ -104,8 +104,17 @@ Notes:
   `redmine-render` as another key inside `servers`, separated by a comma.
 - **Restart OpenCode** after editing, then check `/mcps` — the entry must read
   `connected`.
+- **`"oauth": false` is intentional — keep it.** OpenCode treats remote servers as
+  OAuth servers by default; this server authenticates with headers only, so without
+  the flag a 401 (typo in a header, wrong path, Render cold-start error) sends
+  OpenCode into an OAuth sign-in flow that cannot succeed and shows `needs
+  authentication` instead of the real error.
 - **Render free tier sleeps.** The first call after idle can take 30–60 s; the agent
-  tool call may time out once — just retry.
+  tool call may time out once — just retry. To give the server more room, add:
+
+  ```jsonc
+  "timeout": { "startup": 60000, "catalog": 60000 }
+  ```
 - **The connection gives you the tools, not the skill.** OpenCode does not officially
   support skills served over MCP (`experimental.mcp_skills` is not a released
   contract), so `bug-from-screenshot` is always installed locally — section 4.
@@ -299,6 +308,7 @@ Pick by meaning, not by habit:
 |---|---|
 | The agent says it cannot see the image | Active model is text-only. Switch to a vision model and retry |
 | `/mcps` shows the Render server as failed or disconnected | Wrong URL (must end in `/mcp`), invalid JSON in `opencode.json`, or the service is asleep — retry and re-check the config |
+| `/mcps` shows `needs authentication` | `"oauth": false` was removed — the server uses headers, not OAuth (section 3) |
 | First request after idle is slow / times out | Render free tier cold start; retry once |
 | `{"error":"credentials missing"}` | Set `REDMINE_URL` + `REDMINE_API_KEY` (section 5), restart OpenCode |
 | Upload fails with 401 / 403 | Key wrong, expired, or lacking permission to add issues/attachments |
