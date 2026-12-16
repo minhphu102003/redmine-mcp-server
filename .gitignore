@@ -34,3 +34,5 @@ uv.lock
 credentials/
 data/memory/
 data/videos/
+
+opencode.jsonc

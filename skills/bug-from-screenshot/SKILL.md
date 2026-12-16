@@ -230,7 +230,7 @@ defaults):
 | `tracker_id` | **Chosen by the tester** from the live-addable candidates (Bug / Enhancement / Testing Task, resolved per Tracker gate below) — never hardcoded, never defaulted silently |
 | `priority_id` | from the High/Medium/Low choice, mapped live |
 | `status_id` | the "New" status id from live data |
-| `assigned_to_id` | live member id — only when the user confirmed an assignee; otherwise ask (the parameter is required, so confirm rather than guess) |
+| `assigned_to_id` | live **user** id — `members[].user.id`, **not** `members[].id` (that is the membership id; Redmine silently ignores it and the issue ends up unassigned). Only when the user confirmed an assignee; otherwise ask (the parameter is required, so confirm rather than guess) |
 | `start_date` | today (`YYYY-MM-DD`) |
 | `due_date` | today + 1 day (propose; let the user adjust) |
 | `estimated_hours` | 0 for a bug report unless the user says otherwise |
@@ -274,8 +274,10 @@ anything is written. If the user's answer differs from what the image implies
 mismatch once and follow their choice.
 
 Then **read the issue back** (get-issue capability, include attachments) and
-confirm the filename is listed. Report: issue ID, subject, URL, and
-"image attached + embedded" — or honestly report a partial outcome.
+confirm the filename is listed. Also confirm `assigned_to` came back as the user
+you sent — if it is `null`, you passed a membership id instead of `user.id`.
+Report: issue ID, subject, URL, and "image attached + embedded" — or honestly
+report a partial outcome.
 
 Optional: if the team also tracks bugs on the Google Sheet, log the row via
 the `bug-reporting` flow afterwards with `evidence_url` = the new Redmine
@@ -308,6 +310,8 @@ unless the user asks.
 - [ ] Subject prefix mirrors the chosen tracker (`[BUG]` / `[Enhancement]` /
       `[Testing Task]`), and the first description heading matches it
 - [ ] Tracker/priority/status IDs from LIVE project context
+- [ ] Assignee sent as `members[].user.id`, not `members[].id`, and read back
+      as non-null
 - [ ] Tracker **asked** from the addable candidates (Bug / Enhancement /
       Testing Task) — never assumed, never defaulted; dev-key restrictions on
       Bug are expected and are not treated as an error
